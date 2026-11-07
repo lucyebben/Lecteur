@@ -1,0 +1,120 @@
+/* App-wide styles: color/size variables and the default look of basic elements.
+   Component-specific styles live next to each component in a *.module.css file. */
+
+:root {
+  --color-bg: #faf8f4;
+  --color-surface: #ffffff;
+  --color-text: #1f1d1a;
+  --color-muted: #6b665e;
+  --color-border: #e4dfd5;
+  --color-accent: #2f5d8a;
+  --color-accent-soft: #e3ecf5;
+  --color-marked: rgba(234, 179, 8, 0.3); /* highlight for underlined words on the photo */
+  --color-marked-strong: rgba(47, 93, 138, 0.35); /* the currently selected phrase */
+  --color-danger: #b42318;
+
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-reading: 'Iowan Old Style', Georgia, serif;
+
+  --radius: 10px;
+  --nav-height: 56px;
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%; /* stop iOS from enlarging text when the phone rotates */
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-reading);
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+/* ---- Buttons: `button` elements, plus class="button" for links/labels that should look like one ---- */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 0.5rem 0.9rem;
+  min-height: 40px; /* comfortable tap target on a phone */
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+button:hover,
+.button:hover {
+  border-color: var(--color-muted);
+}
+
+.primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+}
+
+.primary:hover {
+  border-color: var(--color-accent);
+  filter: brightness(1.1);
+}
+
+.danger {
+  color: var(--color-danger);
+}
+
+.small {
+  min-height: 32px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* ---- Text inputs ---- */
+input[type='text'],
+input[type='search'],
+textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 16px; /* anything smaller makes iOS Safari zoom in when you tap the field */
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+input:focus,
+textarea:focus,
+button:focus-visible,
+.button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.muted {
+  color: var(--color-muted);
+}

@@ -1,0 +1,61 @@
+.header {
+  margin-bottom: 1rem;
+}
+
+.header p {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 0.4rem;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* Phone: photo on top, phrases underneath. */
+.workspace {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.photoColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0; /* lets the zoomed photo scroll instead of stretching the column */
+}
+
+.photoTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.deleteButton {
+  align-self: flex-start;
+}
+
+/* iPad landscape and desktop: photo and phrases side by side. */
+@media (min-width: 900px) {
+  .workspace {
+    grid-template-columns: 3fr 2fr;
+    align-items: start;
+  }
+}

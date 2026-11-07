@@ -1,0 +1,299 @@
+# Lecteur — Architecture & Implementation Plan
+
+> Status: **milestone 1 (UI skeleton) done.** This doc is the living plan. When we make a decision, it goes in the
+> [Decision log](#9-decision-log) at the bottom so we can always see *why* things are the way they are.
+
+---
+
+## 1. The big picture
+
+Lecteur turns a photo of a book page into a list of the words you underlined, plus their English translations.
+Everything except translation happens inside your browser.
+
+```
+ ┌──────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌─────────────┐
+ │  Photo   │──▶│  Preprocess  │──▶│     OCR      │──▶│   Matching   │──▶│ Translation │
+ │ (upload) │   │ rotate/scale │   │ Tesseract.js │   │ words ↔ lines│   │  (online)   │
+ └──────────┘   └──────┬───────┘   └──────────────┘   │  → phrases   │   └──────┬──────┘
+                       │           ┌──────────────┐   │  + context   │          │
+                       └──────────▶│  Underline   │──▶│              │          │
+                                   │  detection   │   └──────┬───────┘          │
+                                   └──────────────┘          │                  │
+                                                             ▼                  ▼
+                                              ┌─────────────────────────────────────┐
+                                              │   IndexedDB (Dexie): photos, OCR    │
+                                              │   JSON, phrases, translation cache  │
+                                              └─────────────────────────────────────┘
+```
+
+The important idea: **OCR and underline detection are two independent measurements of the same photo.**
+OCR answers *"what words are here, and where?"* Underline detection answers *"where are the pen strokes?"*
+Neither one alone knows what you marked. The **matching** step overlaps the two geometrically (this word box
+has a line just below it → it's underlined) and that's where the real work is.
+
+---
+
+## 2. Key architectural decisions (proposed)
+
+Each of these is a recommendation, not a done deal. The alternatives are listed so you can push back.
+
+### 2.1 OCR: Tesseract.js, self-hosted
+- **Use** Tesseract.js (Tesseract compiled to WebAssembly — a binary format that lets C/C++ code run in the
+  browser at near-native speed, *as opposed to* being rewritten in JavaScript).
+- **Self-host** the three pieces it needs — the worker script, the WASM core, and `fra.traineddata` (the French
+  language model) — in our own `public/` folder, rather than letting Tesseract.js fetch them from a CDN
+  (a third-party file server) on first use. Same-origin files are much easier for our service worker to cache
+  reliably, which is what makes offline OCR work.
+- Tesseract.js already runs in a **Web Worker** (a background thread), so the UI won't freeze during the
+  5–20 seconds a full page might take.
+- **Alternative considered:** cloud OCR (Google Vision, etc.) is more accurate on photos, but violates the
+  local-first requirement. Newer in-browser ML OCR models exist but are heavier and less mature for French.
+
+### 2.2 Computer vision: hand-written TypeScript first, OpenCV.js only if needed
+- The operations underline detection needs are few: grayscale, adaptive threshold, a horizontal
+  "morphological opening" (explained in §3), and connected-components. That's roughly 200–300 lines of
+  readable TypeScript working on a `Uint8Array` of pixels.
+- **The alternative** is OpenCV.js: hugely capable, but ~8–10 MB to download and cache, and its API requires
+  manual memory management (every image object must be `.delete()`d by hand or it leaks). For our narrow needs
+  that's a lot of weight and footguns.
+- We'll **revisit** this if we end up needing perspective correction or page dewarping (straightening the curve
+  near the book's spine), where OpenCV would genuinely save us time.
+- CV code also runs in a Web Worker.
+
+### 2.3 Storage: Dexie.js over IndexedDB
+- IndexedDB is the browser's built-in database, but its raw API is notoriously clunky (callbacks, manual
+  transactions). Dexie is a thin wrapper that gives us promises, schema versioning, and — via
+  `dexie-react-hooks` — a `useLiveQuery()` hook that re-renders React components automatically when data changes.
+  That hook means **we don't need a separate state library** (like Redux) at all.
+- Images are stored as **Blobs** (raw binary), *as opposed to* base64 strings, which are ~33% larger.
+- We also store a small **thumbnail** per page so the library grid doesn't decode 12-megapixel photos.
+- We'll call `navigator.storage.persist()` to ask the browser not to auto-delete our data under storage pressure.
+
+### 2.4 Translation: a tiny serverless proxy (the one non-local piece)
+- **The problem:** any API key shipped inside a browser app is visible to anyone who opens DevTools.
+  Also, DeepL (the strongest French→English option) deliberately blocks direct browser requests.
+- **Proposal:** one Vercel serverless function, `api/translate.ts`, ~30 lines. The browser sends it
+  `{ phrase, context }`; it adds the secret key and forwards to the translation provider.
+  Only selected phrases (plus a sentence of context) ever leave your machine — never photos.
+- Translation is hidden behind a `TranslationProvider` interface, so swapping providers is a one-file change.
+- **Provider options:**
+
+  | Provider | Quality (FR→EN) | Free tier | Notes |
+  |---|---|---|---|
+  | DeepL | Excellent | 500k chars/month | Has a `context` parameter — translates the phrase *as used in that sentence* |
+  | Google Cloud Translate | Very good | Limited free credit | Needs a Google Cloud project |
+  | An LLM (e.g. Claude) | Excellent + can explain | Paid per use | Can return the dictionary form ("s'était évanouie" → *s'évanouir*, to faint) and notes |
+  | MyMemory / LibreTranslate | Fair | Free / self-host | No key needed, works from browser, weaker quality |
+
+- Results are cached in IndexedDB keyed by `(normalized phrase, context hash, provider)` so nothing is ever
+  translated twice and everything stays readable offline.
+
+### 2.5 PWA: `vite-plugin-pwa` (Workbox under the hood)
+- A service worker (a script the browser runs *between* your app and the network, able to answer requests from a
+  local cache) needs a list of every file to pre-cache. Vite gives built files hashed names like
+  `index-a8f3c1.js` that change every build, so writing that list by hand is error-prone.
+  `vite-plugin-pwa` generates it automatically. One extra dev dependency, a lot of avoided bugs.
+
+### 2.6 Smaller choices
+- **Routing:** React Router — so each page has a real URL and the browser back button works.
+- **Styling:** CSS Modules (built into Vite, zero dependencies), *as opposed to* Tailwind or a component library.
+- **Testing:** Vitest for unit tests. The matching/phrase-grouping logic will be pure functions
+  (data in → data out, no browser APIs) specifically so it's easy to test.
+
+---
+
+## 3. Underline detection — the hard part
+
+### 3.1 Why it's hard
+- **Photos aren't scans.** Uneven lighting, shadows near the spine, slight rotation, and page curvature.
+- **Underlines touch letters.** Descenders (the tails on g, p, q, y) sit right where underlines go. A naïve
+  "is there ink below this word?" check will think every word with a *p* is underlined.
+- **Hand-drawn lines** wobble, slope, break in the middle, and overshoot the word.
+- **Underlines can hurt OCR.** A pen line running through descenders can make Tesseract misread or merge words.
+
+### 3.2 Proposed approach (a hybrid)
+1. **Normalize the image:** apply phone EXIF rotation, downscale to ~2500 px on the long side (a 12 MP photo
+   is overkill and slow).
+2. **Adaptive threshold:** convert to black/white using a *local* brightness threshold per neighborhood,
+   *as opposed to* one global cutoff, which fails when one side of the page is in shadow.
+3. **Find long horizontal strokes:** a horizontal *morphological opening* — a filter that erases any dark shape
+   that can't contain a wide, flat rectangle. Letters are tall and narrow, so they vanish; underlines are long and
+   flat, so they survive. The result is a "line mask."
+4. **Match to OCR words (word-centric check):** for each OCR word box, look in a thin band just below its
+   baseline and measure **coverage** — what fraction of the word's width has line-mask pixels in that band.
+   Underlined words score ~70–100%; a descender alone scores far lower.
+5. **Group into phrases:** adjacent underlined words on the same line whose underline is *continuous across the
+   space between them* form one phrase. Two separate pen strokes = two phrases. A phrase ending at the end of a
+   line merges with an underlined first word on the next line (and hyphenated breaks like
+   *inté-* / *ressant* rejoin).
+6. **Context:** grab ~6 OCR words before and after each phrase, plus the full sentence.
+
+**Optional experiment:** because the line mask doesn't depend on OCR, we can compute it *first*, paint those
+pixels white, and run OCR on the cleaned image. That might fix the "underlines hurt OCR" problem. We'll measure
+both orders.
+
+### 3.3 The single biggest variable: what you underline with
+- **Colored pen (red, blue, green):** detection becomes dramatically easier — select pixels by hue
+  (color) instead of darkness, and printed black text simply disappears from the mask. It also lets us cleanly
+  remove the ink before OCR.
+- **Black pen:** workable via the morphology approach above, but less robust.
+- **Pencil:** the hardest — faint, low contrast, close to gray print.
+
+### 3.4 How we'll know it works
+- A folder of **real photos** of your pages in `tests/fixtures/`, each paired with a hand-written JSON file of
+  what you actually underlined (the "ground truth").
+- A test script reports **precision** (of the phrases we found, how many were really underlined?) and
+  **recall** (of the phrases you underlined, how many did we find?). Every tweak to the algorithm gets judged by
+  those two numbers, *as opposed to* eyeballing one photo.
+- A **debug overlay** in the UI that draws OCR boxes, the line mask, and coverage scores on the photo.
+
+### 3.5 Safety net: manual selection
+Detection will never be 100%. The page view will let you **tap any OCR word to toggle it** into/out of a phrase.
+That makes the app useful even on photos where detection struggles, and it's cheap to build because the OCR word
+boxes already exist.
+
+---
+
+## 4. Data model (draft)
+
+```ts
+Page        { id, title?, bookId?, createdAt, image: Blob, thumbnail: Blob,
+              width, height, status: 'new'|'ocr-done'|'detected'|'reviewed' }
+
+OcrResult   { pageId, engine: 'tesseract@x.y', lang: 'fra', createdAt,
+              words: OcrWord[] }            // raw output kept so we can re-run matching without re-running OCR
+OcrWord     { id, text, confidence, bbox:{x0,y0,x1,y1}, baseline, lineId, paragraphId }
+
+UnderlineResult { pageId, algorithmVersion, segments: { x0, y0, x1, y1, thickness }[] }
+
+Phrase      { id, pageId, text,                 // "s'était évanouie"
+              wordIds: string[],
+              contextBefore: string, contextAfter: string, sentence: string,
+              source: 'auto'|'manual', underlineScore?: number,
+              translation?: { text, provider, fetchedAt },
+              userTranslation?: string, notes?: string,
+              createdAt, updatedAt }
+
+TranslationCache { key, phrase, contextHash, provider, result, fetchedAt }
+```
+
+Storing `engine` / `algorithmVersion` lets us re-process old pages when the detector improves, without
+re-uploading anything.
+
+---
+
+## 5. Project structure
+
+Flat folders, one file per component, each component's styles in a `.module.css` file beside it.
+Folders get added (`pipeline/`, `db/`, `workers/`, `api/`) only when the milestone that needs them arrives.
+
+```
+lecteur/
+├── index.html                     # the single HTML page; React takes over from here
+├── src/
+│   ├── main.tsx                   # entry point: starts React + the router
+│   ├── App.tsx                    # routes: which URL shows which screen
+│   ├── styles/global.css          # colors, fonts, button/input defaults
+│   ├── types/models.ts            # Page, OcrWord, Phrase — the shared data shapes
+│   ├── views/                     # one file per screen
+│   │   ├── LibraryView.tsx        #   "/"               grid of pages + Add page
+│   │   ├── PageView.tsx           #   "/pages/:pageId"  photo + overlay + phrases (the workspace)
+│   │   ├── VocabularyView.tsx     #   "/vocabulary"     every phrase, searchable
+│   │   ├── SettingsView.tsx       #   "/settings"       translation, storage, backup
+│   │   └── NotFoundView.tsx
+│   ├── components/                # pieces the screens are built from
+│   │   ├── AppLayout.tsx          #   header + nav (bottom tabs on phone, top on iPad/desktop)
+│   │   ├── UploadButton.tsx
+│   │   ├── PageCard.tsx           #   one page in the library grid
+│   │   ├── StatusBadge.tsx
+│   │   ├── PagePhoto.tsx          #   photo + SVG word-box overlay, tap-to-select
+│   │   ├── ProcessingSteps.tsx    #   Read text → Find underlines → Translate
+│   │   ├── PhraseList.tsx
+│   │   └── PhraseCard.tsx         #   view/edit/delete one phrase
+│   ├── utils/
+│   │   ├── phraseHelpers.ts       #   build a Phrase (text + context) from OCR words
+│   │   ├── createId.ts
+│   │   └── comingSoon.ts          #   placeholder for buttons from later milestones
+│   └── mock/                      # milestone-1 stand-ins, deleted as real parts arrive
+│       ├── mockLibrary.ts         #   3 sample pages + the data functions views call
+│       └── drawMockPage.ts        #   draws a fake page photo as SVG, with matching word boxes
+└── docs/PLAN.md                   # this file
+```
+
+Planned additions: `src/db/` (Dexie, milestone 2), `src/pipeline/` (OCR, underline detection, matching —
+pure functions with no React), `src/workers/`, `public/tesseract/`, `api/translate.ts`, `tests/fixtures/`.
+
+The rule of thumb: **`pipeline/` knows nothing about React, and `views/` knows nothing about pixels.**
+That keeps the hard algorithms testable on their own.
+
+---
+
+## 6. Milestones (revised)
+
+Changes from your original list are marked **(changed)**.
+
+| # | Milestone | You can test it by… |
+|---|---|---|
+| 1 | **UI skeleton** with mock data: Library, Page view (photo + clickable word overlay + phrase panel), Vocabulary, Settings; navigation and all buttons | clicking through every screen in `npm run dev` |
+| 2 | Upload, image normalization + thumbnails, IndexedDB storage, real library | uploading photos, reloading, seeing them persist |
+| 3 | Local OCR in a worker, self-hosted assets, OCR JSON stored; word-box overlay on the photo | seeing boxes drawn around every recognized word |
+| 3½ | **(new) Underline feasibility spike** + fixture test set with ground truth | a precision/recall number on *your* photos |
+| 4 | **(changed)** Underline detection producing line segments (geometry only) + debug overlay | seeing the detected lines drawn on the photo |
+| 5 | **(changed)** Matching: words ↔ lines → phrases + ~6-word context, stored as JSON; manual tap-to-toggle | underlined phrases highlighted and listed |
+| 6 | Translation proxy + provider + cache | phrases getting English translations, reloading offline and still seeing them |
+| 7 | End-to-end integration, editing/review polish, **export/import backup** | the full workflow on a fresh page |
+| 8 | PWA + offline + Vercel deploy | installing the app, turning on airplane mode, running OCR |
+
+**Why the 4/5 change:** in your original list, milestone 4 stores phrases and surrounding words — but
+underline detection alone only sees pen strokes; it can't know *words* until it's combined with OCR. So
+milestone 4 now produces just the lines, and milestone 5 does the combining. Same work, cleaner boundary.
+
+**Why the 3½ spike:** if detection turns out to be unreliable on your real photos, we want to find out *before*
+building polish on top of it — it may change how much the UI leans on manual selection.
+
+**Why export/import:** with local-first, the browser *is* your only copy. Clearing site data or switching
+computers would wipe your vocabulary. A JSON (+ images) export is cheap insurance.
+
+---
+
+## 7. Other risks worth knowing about
+
+- **Safari storage eviction:** Safari deletes a website's stored data after 7 days of not visiting it, *unless*
+  the site is installed to the home screen as a PWA. Another reason for export/import, and to install the app.
+- **HEIC photos:** iPhones save photos as HEIC, which Chrome/Firefox can't decode. Uploading from an iPhone's
+  own browser usually auto-converts to JPEG; AirDropping a HEIC file to a desktop and uploading it there won't.
+  We'll detect and show a clear error (or add a converter later if it's a real problem).
+- **Local dev with the serverless function:** `npm run dev` (Vite) doesn't run Vercel functions. In milestone 6
+  we'll either use `vercel dev` or a Vite dev-server proxy — a small wrinkle, flagged now.
+- **OCR accuracy on curved pages:** text near the spine curves. Tesseract handles mild curvature; heavy curvature
+  might need dewarping (the one place OpenCV.js would earn its keep). Flat-ish photos help a lot.
+- **First-load size:** Tesseract core + French data is several MB. Fine once cached, but the very first visit
+  needs a connection.
+
+---
+
+## 8. Open questions for you
+
+1. What do you underline with — pencil, black/blue pen, or a colored pen? Freehand or with a ruler?
+2. Where will you use the app — phone (take photo → upload in one step), desktop, or both?
+3. Translation: OK with a small serverless proxy holding an API key? Any preferred provider? Would dictionary
+   forms / short explanations (LLM-style) be valuable, or is plain translation enough?
+4. Could you photograph 5–10 real underlined pages for the test set?
+
+---
+
+## 9. Decision log
+
+| Date | Decision | Status |
+|---|---|---|
+| 2026-11-07 | Initial architecture proposed (this document) | Reviewed |
+| 2026-11-07 | OCR: Tesseract.js, assets self-hosted | Approved |
+| 2026-11-07 | Storage: Dexie.js over IndexedDB; `useLiveQuery` instead of a state library | Approved |
+| 2026-11-07 | Translation: Option A — Vercel serverless proxy + DeepL, plain translation only (no dictionary forms, no LLM) | Approved |
+| 2026-11-07 | Target devices: iPhone first (installed as a PWA), also iPad and desktop | Approved |
+| 2026-11-07 | No grouping of pages by book; flat library | Approved |
+| 2026-11-07 | Underlines are gray pencil; detection is shape-based, not color-based | Approved |
+| 2026-11-07 | No dewarping; must tolerate slight curvature near the spine | Approved |
+| 2026-11-07 | Milestone order kept (UI → storage → OCR); underline prototyping deferred until test photos exist | Approved |
+| 2026-11-07 | UI: React Router for URLs, CSS Modules for styling, no UI component library | Done (milestone 1) |
+| 2026-11-07 | Manual selection: tap a word to start a phrase, tap the next word to extend it | Done (milestone 1) |

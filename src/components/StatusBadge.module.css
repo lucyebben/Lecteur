@@ -1,0 +1,24 @@
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.new {
+  background: #eeeae2;
+  color: var(--color-muted);
+}
+
+.text-recognized,
+.phrases-found {
+  background: #fdf1d0;
+  color: #8a5a00;
+}
+
+.translated {
+  background: #dcefe2;
+  color: #1e6b3a;
+}
