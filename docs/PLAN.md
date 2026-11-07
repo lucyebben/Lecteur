@@ -1,6 +1,6 @@
 # Lecteur — Architecture & Implementation Plan
 
-> Status: **proposal, nothing built yet.** This doc is the living plan. When we make a decision, it goes in the
+> Status: **milestone 1 (UI skeleton) done.** This doc is the living plan. When we make a decision, it goes in the
 > [Decision log](#9-decision-log) at the bottom so we can always see *why* things are the way they are.
 
 ---
@@ -182,37 +182,46 @@ re-uploading anything.
 
 ---
 
-## 5. Project structure (proposed)
+## 5. Project structure
+
+Flat folders, one file per component, each component's styles in a `.module.css` file beside it.
+Folders get added (`pipeline/`, `db/`, `workers/`, `api/`) only when the milestone that needs them arrives.
 
 ```
 lecteur/
-├── api/
-│   └── translate.ts              # Vercel serverless proxy (milestone 6)
-├── public/
-│   └── tesseract/                # self-hosted worker, wasm core, fra.traineddata (milestone 3)
+├── index.html                     # the single HTML page; React takes over from here
 ├── src/
-│   ├── main.tsx, App.tsx         # entry + routes
-│   ├── views/                    # one folder per screen
-│   │   ├── LibraryView/          #   grid of uploaded pages
-│   │   ├── PageView/             #   photo + overlay + phrase panel (the main workspace)
-│   │   ├── VocabularyView/       #   every saved phrase across all pages, searchable
-│   │   └── SettingsView/         #   translation provider, storage usage, export/import
-│   ├── components/               # reusable bits: PageCanvas, WordOverlay, PhraseCard, UploadButton…
-│   ├── db/                       # Dexie schema + small data-access functions
-│   ├── pipeline/
-│   │   ├── image/                # EXIF rotate, downscale, thumbnail
-│   │   ├── ocr/                  # Tesseract wrapper → OcrWord[]
-│   │   ├── underline/            # threshold, morphology, line mask  (pure functions)
-│   │   ├── match/                # words ↔ lines, phrase grouping, context (pure functions)
-│   │   └── translate/            # provider interface, cache
-│   ├── workers/                  # Web Worker entry points
-│   ├── types/                    # shared TypeScript types (the data model above)
-│   └── mock/                     # mock data for milestone 1
-├── tests/
-│   └── fixtures/                 # real page photos + ground-truth JSON
-└── docs/
-    └── PLAN.md                   # this file
+│   ├── main.tsx                   # entry point: starts React + the router
+│   ├── App.tsx                    # routes: which URL shows which screen
+│   ├── styles/global.css          # colors, fonts, button/input defaults
+│   ├── types/models.ts            # Page, OcrWord, Phrase — the shared data shapes
+│   ├── views/                     # one file per screen
+│   │   ├── LibraryView.tsx        #   "/"               grid of pages + Add page
+│   │   ├── PageView.tsx           #   "/pages/:pageId"  photo + overlay + phrases (the workspace)
+│   │   ├── VocabularyView.tsx     #   "/vocabulary"     every phrase, searchable
+│   │   ├── SettingsView.tsx       #   "/settings"       translation, storage, backup
+│   │   └── NotFoundView.tsx
+│   ├── components/                # pieces the screens are built from
+│   │   ├── AppLayout.tsx          #   header + nav (bottom tabs on phone, top on iPad/desktop)
+│   │   ├── UploadButton.tsx
+│   │   ├── PageCard.tsx           #   one page in the library grid
+│   │   ├── StatusBadge.tsx
+│   │   ├── PagePhoto.tsx          #   photo + SVG word-box overlay, tap-to-select
+│   │   ├── ProcessingSteps.tsx    #   Read text → Find underlines → Translate
+│   │   ├── PhraseList.tsx
+│   │   └── PhraseCard.tsx         #   view/edit/delete one phrase
+│   ├── utils/
+│   │   ├── phraseHelpers.ts       #   build a Phrase (text + context) from OCR words
+│   │   ├── createId.ts
+│   │   └── comingSoon.ts          #   placeholder for buttons from later milestones
+│   └── mock/                      # milestone-1 stand-ins, deleted as real parts arrive
+│       ├── mockLibrary.ts         #   3 sample pages + the data functions views call
+│       └── drawMockPage.ts        #   draws a fake page photo as SVG, with matching word boxes
+└── docs/PLAN.md                   # this file
 ```
+
+Planned additions: `src/db/` (Dexie, milestone 2), `src/pipeline/` (OCR, underline detection, matching —
+pure functions with no React), `src/workers/`, `public/tesseract/`, `api/translate.ts`, `tests/fixtures/`.
 
 The rule of thumb: **`pipeline/` knows nothing about React, and `views/` knows nothing about pixels.**
 That keeps the hard algorithms testable on their own.
@@ -277,4 +286,14 @@ computers would wipe your vocabulary. A JSON (+ images) export is cheap insuranc
 
 | Date | Decision | Status |
 |---|---|---|
-| 2026-11-07 | Initial architecture proposed (this document) | Proposed — awaiting review |
+| 2026-11-07 | Initial architecture proposed (this document) | Reviewed |
+| 2026-11-07 | OCR: Tesseract.js, assets self-hosted | Approved |
+| 2026-11-07 | Storage: Dexie.js over IndexedDB; `useLiveQuery` instead of a state library | Approved |
+| 2026-11-07 | Translation: Option A — Vercel serverless proxy + DeepL, plain translation only (no dictionary forms, no LLM) | Approved |
+| 2026-11-07 | Target devices: iPhone first (installed as a PWA), also iPad and desktop | Approved |
+| 2026-11-07 | No grouping of pages by book; flat library | Approved |
+| 2026-11-07 | Underlines are gray pencil; detection is shape-based, not color-based | Approved |
+| 2026-11-07 | No dewarping; must tolerate slight curvature near the spine | Approved |
+| 2026-11-07 | Milestone order kept (UI → storage → OCR); underline prototyping deferred until test photos exist | Approved |
+| 2026-11-07 | UI: React Router for URLs, CSS Modules for styling, no UI component library | Done (milestone 1) |
+| 2026-11-07 | Manual selection: tap a word to start a phrase, tap the next word to extend it | Done (milestone 1) |

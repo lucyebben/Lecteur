@@ -1,0 +1,92 @@
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+  padding-top: calc(0.6rem + env(safe-area-inset-top)); /* clear the iPhone notch */
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  font-family: var(--font-reading);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1rem;
+  /* leave room for the bottom tab bar on phones */
+  padding-bottom: calc(var(--nav-height) + 1.5rem + env(safe-area-inset-bottom));
+}
+
+/* ---- Phone (default): navigation is a tab bar fixed to the bottom of the screen ---- */
+.nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  padding-bottom: env(safe-area-inset-bottom); /* clear the iPhone home indicator */
+}
+
+.navLink {
+  flex: 1;
+  height: var(--nav-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.active {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+/* ---- iPad and desktop: the same links move up into the header ---- */
+@media (min-width: 768px) {
+  .nav {
+    position: static;
+    gap: 0.25rem;
+    background: none;
+    border-top: none;
+    padding-bottom: 0;
+  }
+
+  .navLink {
+    flex: none;
+    height: auto;
+    padding: 0.4rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+  }
+
+  .active {
+    background: var(--color-accent-soft);
+  }
+
+  .main {
+    padding: 1.5rem;
+  }
+}
