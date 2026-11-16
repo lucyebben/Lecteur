@@ -4,6 +4,7 @@
 import type { Page, Phrase } from '../types/models';
 import { preparePhoto } from '../pipeline/image/preparePhoto';
 import { OCR_ENGINE, recognizeText, type OcrProgress } from '../pipeline/ocr/recognizeText';
+import { findUnderlineStrokes, UNDERLINE_ALGORITHM } from '../pipeline/underline/findUnderlineStrokes';
 import { createId } from '../utils/createId';
 import { db } from './database';
 
@@ -45,13 +46,40 @@ export async function readPageText(page: Page, onProgress?: (progress: OcrProgre
   const words = await recognizeText(page.id, page.image, onProgress);
   console.info(`OCR: ${words.length} words in ${((performance.now() - startedAt) / 1000).toFixed(1)} s`);
 
-  await db.transaction('rw', db.ocrResults, db.pages, async () => {
+  await db.transaction('rw', [db.ocrResults, db.underlineResults, db.pages], async () => {
     // OCR takes a while; if the page was deleted in the meantime, don't save results for it.
     if (!(await db.pages.get(page.id))) return;
     await db.ocrResults.put({ pageId: page.id, engine: OCR_ENGINE, createdAt: Date.now(), words });
+    // Strokes found earlier were measured against the old words' positions; they need finding again.
+    await db.underlineResults.delete(page.id);
     await db.pages.update(page.id, { status: 'text-recognized' });
   });
   return words.length;
+}
+
+/**
+ * Looks for pencil strokes on a page whose text has been read, and saves them. Returns how many were found.
+ * (Which words they underline is milestone 5; for now the strokes are just stored and drawn.)
+ */
+export async function findPageUnderlines(page: Page): Promise<number> {
+  const ocr = await db.ocrResults.get(page.id);
+  if (!ocr) throw new Error('Read the page’s text first.');
+
+  const startedAt = performance.now();
+  const { segments, textHeight } = await findUnderlineStrokes(page.image, ocr.words);
+  console.info(`Underlines: ${segments.length} strokes in ${((performance.now() - startedAt) / 1000).toFixed(1)} s`);
+
+  await db.transaction('rw', db.underlineResults, db.pages, async () => {
+    if (!(await db.pages.get(page.id))) return; // deleted while we were working
+    await db.underlineResults.put({
+      pageId: page.id,
+      algorithm: UNDERLINE_ALGORITHM,
+      createdAt: Date.now(),
+      textHeight,
+      segments,
+    });
+  });
+  return segments.length;
 }
 
 export async function renamePage(pageId: string, title: string): Promise<void> {
@@ -60,11 +88,12 @@ export async function renamePage(pageId: string, title: string): Promise<void> {
 
 /** Deletes a page *and* everything that belongs to it, all-or-nothing. */
 export async function deletePage(pageId: string): Promise<void> {
-  // A transaction means: if any of these three deletes fails, none of them happen.
+  // A transaction means: if any of these deletes fails, none of them happen.
   // Without it, a crash halfway through could leave orphaned phrases pointing at a page that's gone.
-  await db.transaction('rw', db.pages, db.ocrResults, db.phrases, async () => {
+  await db.transaction('rw', [db.pages, db.ocrResults, db.underlineResults, db.phrases], async () => {
     await db.phrases.where('pageId').equals(pageId).delete();
     await db.ocrResults.delete(pageId);
+    await db.underlineResults.delete(pageId);
     await db.pages.delete(pageId);
   });
 }

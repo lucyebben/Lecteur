@@ -9,19 +9,19 @@ import { Link, useNavigate, useParams } from 'react-router';
 import EditableTitle from '../components/EditableTitle';
 import PagePhoto from '../components/PagePhoto';
 import PhraseList from '../components/PhraseList';
-import ProcessingSteps from '../components/ProcessingSteps';
+import ProcessingSteps, { type BusyState } from '../components/ProcessingSteps';
 import StatusBadge from '../components/StatusBadge';
 import {
   deletePage,
   deletePhrase,
+  findPageUnderlines,
   readPageText,
   renamePage,
   savePhrase,
   updatePhrase,
 } from '../db/libraryActions';
-import { useOcrWords, usePage, usePhrasesForPage } from '../db/libraryHooks';
-import type { OcrProgress } from '../pipeline/ocr/recognizeText';
-import type { OcrWord, Page, Phrase } from '../types/models';
+import { useOcrWords, usePage, usePhrasesForPage, useUnderlineStrokes } from '../db/libraryHooks';
+import type { OcrWord, Page, Phrase, StrokeSegment } from '../types/models';
 import { createId } from '../utils/createId';
 import { buildPhraseFromWords } from '../utils/phraseHelpers';
 import { useObjectUrl } from '../utils/useObjectUrl';
@@ -32,8 +32,9 @@ export default function PageView() {
   const page = usePage(pageId);
   const words = useOcrWords(pageId);
   const phrases = usePhrasesForPage(pageId);
+  const strokes = useUnderlineStrokes(pageId);
 
-  if (page === undefined || words === undefined || phrases === undefined) {
+  if (page === undefined || words === undefined || phrases === undefined || strokes === undefined) {
     return <p className="muted">Loading…</p>;
   }
   if (page === null) {
@@ -44,22 +45,24 @@ export default function PageView() {
     );
   }
   // key={page.id} gives each page a fresh workspace, so state never leaks from one page to another.
-  return <PageWorkspace key={page.id} page={page} words={words} savedPhrases={phrases} />;
+  return <PageWorkspace key={page.id} page={page} words={words} savedPhrases={phrases} strokes={strokes} />;
 }
 
 interface PageWorkspaceProps {
   page: Page;
   words: OcrWord[];
   savedPhrases: Phrase[];
+  strokes: StrokeSegment[];
 }
 
-function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
+function PageWorkspace({ page, words, savedPhrases, strokes }: PageWorkspaceProps) {
   const navigate = useNavigate();
   const imageUrl = useObjectUrl(page.image);
   const [selectedPhraseId, setSelectedPhraseId] = useState<string | null>(null);
   const [showAllBoxes, setShowAllBoxes] = useState(false);
+  const [showStrokes, setShowStrokes] = useState(false);
   const [zoomed, setZoomed] = useState(false);
-  const [ocrProgress, setOcrProgress] = useState<OcrProgress | null>(null);
+  const [busy, setBusy] = useState<BusyState | null>(null);
 
   // A phrase you're typing in with "+ Add phrase" stays here, unsaved, until you press Save —
   // so leaving the page halfway through doesn't leave a blank phrase in your library.
@@ -131,9 +134,9 @@ function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
   }
 
   async function handleReadText() {
-    setOcrProgress({ label: 'Starting', fraction: 0 });
+    setBusy({ label: 'Starting', fraction: 0 });
     try {
-      const wordCount = await readPageText(page, setOcrProgress);
+      const wordCount = await readPageText(page, setBusy);
       if (wordCount === 0) {
         window.alert('No text was found on this photo. Is it in focus, well lit, and the right way up?');
       } else {
@@ -142,7 +145,20 @@ function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
     } catch (error) {
       window.alert(`Reading the text failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
-      setOcrProgress(null);
+      setBusy(null);
+    }
+  }
+
+  async function handleFindUnderlines() {
+    setBusy({ label: 'Looking for pencil strokes', fraction: null });
+    try {
+      await findPageUnderlines(page);
+      setShowStrokes(true);
+      setShowAllBoxes(false); // the strokes are easier to see without every word outlined
+    } catch (error) {
+      window.alert(`Finding underlines failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -168,12 +184,27 @@ function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
 
       <div className={styles.workspace}>
         <div className={styles.photoColumn}>
-          <ProcessingSteps status={page.status} progress={ocrProgress} onReadText={handleReadText} />
+          <ProcessingSteps
+            status={page.status}
+            busy={busy}
+            strokesFound={strokes.length > 0}
+            canReadAgain={savedPhrases.length === 0}
+            onReadText={handleReadText}
+            onFindUnderlines={handleFindUnderlines}
+          />
           <div className={styles.photoTools}>
-            <label className={styles.toggle}>
-              <input type="checkbox" checked={showAllBoxes} onChange={(e) => setShowAllBoxes(e.target.checked)} />
-              Show all word boxes
-            </label>
+            <div className={styles.toggles}>
+              <label className={styles.toggle}>
+                <input type="checkbox" checked={showAllBoxes} onChange={(e) => setShowAllBoxes(e.target.checked)} />
+                Show all word boxes
+              </label>
+              {strokes.length > 0 && (
+                <label className={styles.toggle}>
+                  <input type="checkbox" checked={showStrokes} onChange={(e) => setShowStrokes(e.target.checked)} />
+                  Show pencil strokes
+                </label>
+              )}
+            </div>
             <button className="small" onClick={() => setZoomed(!zoomed)}>
               {zoomed ? 'Zoom out' : 'Zoom in'}
             </button>
@@ -181,6 +212,12 @@ function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
           {showAllBoxes && words.length > 0 && (
             <p className={styles.legend}>
               {words.length} words read. Red dashed outline = OCR wasn’t sure (tap and hold a box to see the word).
+            </p>
+          )}
+          {showStrokes && strokes.length > 0 && (
+            <p className={styles.legend}>
+              {strokes.length} pencil strokes found, drawn in blue. Short ones under single letters are expected
+              noise; working out which words are underlined comes next.
             </p>
           )}
           <PagePhoto
@@ -191,6 +228,7 @@ function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
             phrases={phrases}
             selectedPhraseId={selectedPhraseId}
             showAllBoxes={showAllBoxes}
+            strokes={showStrokes ? strokes : []}
             zoomed={zoomed}
             onWordTap={handleWordTap}
           />

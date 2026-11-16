@@ -32,6 +32,26 @@ export interface OcrResult {
   words: OcrWord[];
 }
 
+/** A pencil stroke found by underline detection: a straight line from (x0, y0) to (x1, y1) in image pixels. */
+export interface StrokeSegment {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  thickness: number; // pixels
+  darkness: number; // 0–1: how much darker than the paper, typically (median along its length)
+  evenness: number; // 0–1: how steady that darkness is along the stroke (10th percentile ÷ median)
+}
+
+/** All pencil strokes found on one page (milestone 4). Which words they underline is worked out later. */
+export interface UnderlineResult {
+  pageId: string;
+  algorithm: string; // which detector version produced this, so pages can be re-checked after improvements
+  createdAt: number;
+  textHeight: number; // the text size the detector measured, in pixels (useful for debugging)
+  segments: StrokeSegment[];
+}
+
 /** One word found by OCR, with where it sits on the photo. */
 export interface OcrWord {
   id: string;
