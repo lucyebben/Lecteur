@@ -1,26 +1,34 @@
 // The main workspace for one page: the photo with its word overlay, the processing steps, and the
 // phrase list. This is where you check what was detected and fix mistakes.
 //
-// Right now edits live only in this screen's memory (React state) and vanish when you leave.
-// Milestone 2 saves them to IndexedDB.
+// Every change is written straight to the database (src/db/libraryActions.ts). We don't copy the
+// phrases into this screen's own state: the useLiveQuery hooks notice the database changed and
+// re-render with the new data, so the database is the single source of truth.
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
+import EditableTitle from '../components/EditableTitle';
 import PagePhoto from '../components/PagePhoto';
 import PhraseList from '../components/PhraseList';
 import ProcessingSteps from '../components/ProcessingSteps';
 import StatusBadge from '../components/StatusBadge';
-import { getPage, getPhrasesForPage, getWordsForPage } from '../mock/mockLibrary';
-import type { Page, Phrase } from '../types/models';
-import { comingSoon } from '../utils/comingSoon';
+import { deletePage, deletePhrase, renamePage, savePhrase, updatePhrase } from '../db/libraryActions';
+import { useOcrWords, usePage, usePhrasesForPage } from '../db/libraryHooks';
+import type { OcrWord, Page, Phrase } from '../types/models';
 import { createId } from '../utils/createId';
 import { buildPhraseFromWords } from '../utils/phraseHelpers';
+import { useObjectUrl } from '../utils/useObjectUrl';
 import styles from './PageView.module.css';
 
 export default function PageView() {
   const { pageId = '' } = useParams();
-  const page = getPage(pageId);
+  const page = usePage(pageId);
+  const words = useOcrWords(pageId);
+  const phrases = usePhrasesForPage(pageId);
 
-  if (!page) {
+  if (page === undefined || words === undefined || phrases === undefined) {
+    return <p className="muted">Loading…</p>;
+  }
+  if (page === null) {
     return (
       <p>
         Page not found. <Link to="/">Back to the library</Link>
@@ -28,38 +36,50 @@ export default function PageView() {
     );
   }
   // key={page.id} gives each page a fresh workspace, so state never leaks from one page to another.
-  return <PageWorkspace key={page.id} page={page} />;
+  return <PageWorkspace key={page.id} page={page} words={words} savedPhrases={phrases} />;
 }
 
-function PageWorkspace({ page }: { page: Page }) {
-  const words = getWordsForPage(page.id);
-  const [phrases, setPhrases] = useState<Phrase[]>(() => getPhrasesForPage(page.id));
+interface PageWorkspaceProps {
+  page: Page;
+  words: OcrWord[];
+  savedPhrases: Phrase[];
+}
+
+function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
+  const navigate = useNavigate();
+  const imageUrl = useObjectUrl(page.image);
   const [selectedPhraseId, setSelectedPhraseId] = useState<string | null>(null);
   const [showAllBoxes, setShowAllBoxes] = useState(false);
   const [zoomed, setZoomed] = useState(false);
 
+  // A phrase you're typing in with "+ Add phrase" stays here, unsaved, until you press Save —
+  // so leaving the page halfway through doesn't leave a blank phrase in your library.
+  const [draftPhrase, setDraftPhrase] = useState<Phrase | null>(null);
+  const phrases = draftPhrase ? [...savedPhrases, draftPhrase] : savedPhrases;
+
   /**
    * Tapping a word on the photo:
-   *  - word already in a phrase          → select that phrase
+   *  - word already in a phrase               → select that phrase
    *  - word right next to the selected phrase → add it to that phrase
-   *  - any other word                    → start a new phrase with just that word
+   *  - any other word                         → start a new phrase with just that word
    */
   function handleWordTap(wordId: string) {
-    const owner = phrases.find((p) => p.wordIds.includes(wordId));
+    const owner = savedPhrases.find((p) => p.wordIds.includes(wordId));
     if (owner) {
       setSelectedPhraseId(owner.id);
       return;
     }
 
-    const selected = phrases.find((p) => p.id === selectedPhraseId);
+    const selected = savedPhrases.find((p) => p.id === selectedPhraseId);
     if (selected && isNextTo(selected, wordId)) {
       const grown = buildPhraseFromWords(page.id, words, [...selected.wordIds, wordId], selected.source);
-      replacePhrase(selected.id, { ...grown, id: selected.id, translation: '' });
+      // Keep the phrase's identity; the old translation no longer matches the longer text, so clear it.
+      void savePhrase({ ...grown, id: selected.id, createdAt: selected.createdAt, translation: '' });
       return;
     }
 
     const created = buildPhraseFromWords(page.id, words, [wordId], 'manual');
-    setPhrases([...phrases, created]);
+    void savePhrase(created);
     setSelectedPhraseId(created.id);
   }
 
@@ -69,17 +89,18 @@ function PageWorkspace({ page }: { page: Page }) {
     return tapped === Math.min(...indexes) - 1 || tapped === Math.max(...indexes) + 1;
   }
 
-  function replacePhrase(phraseId: string, updated: Phrase) {
-    setPhrases(phrases.map((p) => (p.id === phraseId ? updated : p)));
-  }
-
   function handleSave(phraseId: string, changes: Pick<Phrase, 'text' | 'translation'>) {
-    const phrase = phrases.find((p) => p.id === phraseId);
-    if (phrase) replacePhrase(phraseId, { ...phrase, ...changes });
+    if (draftPhrase?.id === phraseId) {
+      void savePhrase({ ...draftPhrase, ...changes });
+      setDraftPhrase(null);
+    } else {
+      void updatePhrase(phraseId, changes);
+    }
   }
 
   function handleDelete(phraseId: string) {
-    setPhrases(phrases.filter((p) => p.id !== phraseId));
+    if (draftPhrase?.id === phraseId) setDraftPhrase(null);
+    else void deletePhrase(phraseId);
     if (selectedPhraseId === phraseId) setSelectedPhraseId(null);
   }
 
@@ -96,21 +117,28 @@ function PageWorkspace({ page }: { page: Page }) {
       source: 'manual',
       createdAt: Date.now(),
     };
-    setPhrases([...phrases, blank]);
+    setDraftPhrase(blank);
     setSelectedPhraseId(blank.id);
+  }
+
+  async function handleDeletePage() {
+    const ok = window.confirm(`Delete “${page.title}” and its ${savedPhrases.length} phrases? This can’t be undone.`);
+    if (!ok) return;
+    await deletePage(page.id);
+    navigate('/');
   }
 
   return (
     <>
       <div className={styles.header}>
         <Link to="/" className={styles.back}>
-          ← Library
+          ← Bibliothèque
         </Link>
-        <div className={styles.titleRow}>
-          <h1>{page.title}</h1>
+        <EditableTitle title={page.title} onRename={(title) => void renamePage(page.id, title)} />
+        <div className={styles.meta}>
           <StatusBadge status={page.status} />
+          <span className="muted">Added {new Date(page.createdAt).toLocaleDateString()}</span>
         </div>
-        <p className="muted">Added {new Date(page.createdAt).toLocaleDateString()}</p>
       </div>
 
       <div className={styles.workspace}>
@@ -126,7 +154,7 @@ function PageWorkspace({ page }: { page: Page }) {
             </button>
           </div>
           <PagePhoto
-            imageUrl={page.imageUrl}
+            imageUrl={imageUrl}
             width={page.width}
             height={page.height}
             words={words}
@@ -136,7 +164,7 @@ function PageWorkspace({ page }: { page: Page }) {
             zoomed={zoomed}
             onWordTap={handleWordTap}
           />
-          <button className={`small danger ${styles.deleteButton}`} onClick={() => comingSoon('Deleting pages', 2)}>
+          <button className={`small danger ${styles.deleteButton}`} onClick={handleDeletePage}>
             Delete page
           </button>
         </div>

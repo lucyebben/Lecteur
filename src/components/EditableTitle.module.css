@@ -1,0 +1,13 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.form {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 560px;
+}

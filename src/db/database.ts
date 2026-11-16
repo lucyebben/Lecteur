@@ -1,0 +1,25 @@
+// The app's local database: IndexedDB, through Dexie.
+//
+// IndexedDB stores *objects* (including binary Blobs like photos) in named "tables" — Dexie calls
+// them tables, IndexedDB calls them object stores. Everything lives only in this browser on this device.
+import Dexie, { type EntityTable } from 'dexie';
+import type { OcrResult, Page, Phrase } from '../types/models';
+
+export const db = new Dexie('lecteur') as Dexie & {
+  pages: EntityTable<Page, 'id'>;
+  ocrResults: EntityTable<OcrResult, 'pageId'>;
+  phrases: EntityTable<Phrase, 'id'>;
+};
+
+// The schema. Each string lists the table's key first, then the fields we want to *look things up by*
+// (an "index"). Other fields — the photo, the translation, etc. — are still stored; they just can't
+// be searched on directly. Indexes are like a book's index: fast lookup, but you only make them for
+// the terms you'll actually look up.
+//
+// When the schema changes later, we add db.version(2).stores({...}) below this — never edit version 1.
+// Dexie then upgrades existing data on your device instead of losing it.
+db.version(1).stores({
+  pages: 'id, createdAt', //                 list pages newest-first
+  ocrResults: 'pageId', //                   one per page, looked up by page
+  phrases: 'id, pageId, createdAt', //       all phrases for one page
+});

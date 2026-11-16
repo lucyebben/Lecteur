@@ -1,11 +1,15 @@
 // Home screen: every uploaded page, newest first, plus the button to add a new one.
+import { Link } from 'react-router';
 import PageCard from '../components/PageCard';
 import UploadButton from '../components/UploadButton';
-import { getAllPages, getPhrasesForPage } from '../mock/mockLibrary';
+import { usePages, usePhraseCounts } from '../db/libraryHooks';
 import styles from './BiblioView.module.css';
 
 export default function BiblioView() {
-  const pages = getAllPages();
+  const pages = usePages();
+  const phraseCounts = usePhraseCounts();
+
+  if (!pages || !phraseCounts) return <p className="muted">Loading…</p>;
 
   return (
     <>
@@ -20,11 +24,15 @@ export default function BiblioView() {
       </div>
 
       {pages.length === 0 ? (
-        <p className={styles.empty}>No pages yet. Photograph a page you've underlined and add it here.</p>
+        <p className={styles.empty}>
+          No pages yet. Photograph a page you've underlined and add it here.
+          <br />
+          (To try things out first, load the sample pages from <Link to="/settings">Réglages</Link>.)
+        </p>
       ) : (
         <div className={styles.grid}>
           {pages.map((page) => (
-            <PageCard key={page.id} page={page} phraseCount={getPhrasesForPage(page.id).length} />
+            <PageCard key={page.id} page={page} phraseCount={phraseCounts.get(page.id) ?? 0} />
           ))}
         </div>
       )}

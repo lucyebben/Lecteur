@@ -4,7 +4,9 @@ A local-first web app for learning French vocabulary from physical books: photog
 and Lecteur finds the underlined words (OCR + computer vision, all in your browser), translates them, and saves
 them to a personal library.
 
-**Status:** milestone 1 of 8 — the UI skeleton, running on mock data. See [`docs/PLAN.md`](docs/PLAN.md) for the
+**Status:** milestone 2 of 8. You can add photos of pages (saved on your device), rename and delete them,
+and edit phrases. Text recognition arrives in milestone 3; until then, load the sample pages from Réglages to
+try the phrase tools. See [`docs/PLAN.md`](docs/PLAN.md) for the
 architecture, decisions, and milestone plan.
 
 ## Running it
