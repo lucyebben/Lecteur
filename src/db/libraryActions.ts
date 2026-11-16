@@ -3,6 +3,7 @@
 // also deletes its phrases") live in one place.
 import type { Page, Phrase } from '../types/models';
 import { preparePhoto } from '../pipeline/image/preparePhoto';
+import { OCR_ENGINE, recognizeText, type OcrProgress } from '../pipeline/ocr/recognizeText';
 import { createId } from '../utils/createId';
 import { db } from './database';
 
@@ -33,6 +34,24 @@ function defaultTitle(): string {
     minute: '2-digit',
   });
   return `Page du ${when}`;
+}
+
+/**
+ * Runs OCR on a page and saves the words it finds. Returns how many words were found.
+ * The page moves from 'new' to 'text-recognized'.
+ */
+export async function readPageText(page: Page, onProgress?: (progress: OcrProgress) => void): Promise<number> {
+  const startedAt = performance.now();
+  const words = await recognizeText(page.id, page.image, onProgress);
+  console.info(`OCR: ${words.length} words in ${((performance.now() - startedAt) / 1000).toFixed(1)} s`);
+
+  await db.transaction('rw', db.ocrResults, db.pages, async () => {
+    // OCR takes a while; if the page was deleted in the meantime, don't save results for it.
+    if (!(await db.pages.get(page.id))) return;
+    await db.ocrResults.put({ pageId: page.id, engine: OCR_ENGINE, createdAt: Date.now(), words });
+    await db.pages.update(page.id, { status: 'text-recognized' });
+  });
+  return words.length;
 }
 
 export async function renamePage(pageId: string, title: string): Promise<void> {

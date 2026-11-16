@@ -38,7 +38,11 @@ export interface OcrWord {
   text: string;
   confidence: number; // 0–1, how sure the OCR engine is
   bbox: Box;
-  lineIndex: number; // which printed line the word is on (0 = top line)
+  // The y-position (in image pixels) of the line the letters *sit on*, measured at the word's middle.
+  // Unlike the bottom of bbox, it ignores the tails of g, p, q, y. Underline detection (milestone 4)
+  // looks for pencil just below this line. Measured per word, so it follows a line that curves near the spine.
+  baseline: number;
+  lineIndex: number; // which printed line the word is on (0 = top line), counted down the whole page
 }
 
 /** An underlined (or manually selected) word or phrase. */

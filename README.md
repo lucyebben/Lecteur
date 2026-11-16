@@ -4,9 +4,9 @@ A local-first web app for learning French vocabulary from physical books: photog
 and Lecteur finds the underlined words (OCR + computer vision, all in your browser), translates them, and saves
 them to a personal library.
 
-**Status:** milestone 2 of 8. You can add photos of pages (saved on your device), rename and delete them,
-and edit phrases. Text recognition arrives in milestone 3; until then, load the sample pages from Réglages to
-try the phrase tools. See [`docs/PLAN.md`](docs/PLAN.md) for the
+**Status:** milestone 3 of 8. You can add photos of pages (saved on your device) and read their text with OCR,
+which runs entirely in your browser. Then tap words to collect phrases. Automatic underline detection arrives in
+milestone 4. See [`docs/PLAN.md`](docs/PLAN.md) for the
 architecture, decisions, and milestone plan.
 
 ## Running it
@@ -16,6 +16,9 @@ You need [Node.js](https://nodejs.org) 22 or newer.
 ```bash
 npm install
 ```
+
+(Run `npm install` again whenever a pull adds new packages. `npm run dev` also copies Tesseract's engine and
+French language data into `public/tesseract/` each time it starts.)
 
 ```bash
 npm run dev

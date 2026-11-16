@@ -77,6 +77,7 @@ function layOutWords(pageId: string, text: string): OcrWord[] {
       text: token,
       confidence: 0.92,
       bbox: { x0: x, y0: baseline - FONT_SIZE * 0.75, x1: x + width, y1: baseline + FONT_SIZE * 0.25 },
+      baseline,
       lineIndex,
     });
     x += width + SPACE_WIDTH;
