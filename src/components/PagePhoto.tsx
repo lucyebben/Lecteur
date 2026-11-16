@@ -7,7 +7,7 @@ import type { OcrWord, Phrase } from '../types/models';
 import styles from './PagePhoto.module.css';
 
 interface PagePhotoProps {
-  imageUrl: string;
+  imageUrl: string | undefined; // undefined for a moment while the stored photo is being opened
   width: number;
   height: number;
   words: OcrWord[];

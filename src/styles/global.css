@@ -118,3 +118,10 @@ button:focus-visible,
 .muted {
   color: var(--color-muted);
 }
+
+button:disabled,
+.button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+  pointer-events: none;
+}

@@ -1,9 +1,8 @@
 // Draws a fake "photo" of a book page as an SVG image, and returns the word boxes on it.
 //
 // Why generate it instead of using a real photo? Because we lay out every word ourselves, we know
-// exactly where each one is — so this gives us realistic-looking mock OCR output whose boxes line
-// up perfectly with the picture. Real OCR (milestone 3) will replace the word boxes; real photos
-// (milestone 2) will replace the picture.
+// exactly where each one is — so this gives us realistic-looking sample OCR output whose boxes line
+// up perfectly with the picture. Used by the "Load sample pages" button (see samplePages.ts).
 
 import type { OcrWord } from '../types/models';
 import { stripEdgePunctuation } from '../utils/phraseHelpers';
@@ -17,21 +16,21 @@ const FONT_SIZE = 30;
 const LINE_HEIGHT = 54;
 const SPACE_WIDTH = FONT_SIZE * 0.34;
 
-export interface MockPageSpec {
+export interface SamplePageSpec {
   text: string;
   pageNumber: number;
   underlined: string[]; // phrases to draw a pencil line under
 }
 
-export interface MockPageDrawing {
-  imageUrl: string;
+export interface SamplePageDrawing {
+  svg: Blob;
   width: number;
   height: number;
   words: OcrWord[];
   underlinedWordIds: string[][]; // one list of word ids per underlined phrase
 }
 
-export function drawMockPage(pageId: string, spec: MockPageSpec): MockPageDrawing {
+export function drawSamplePage(pageId: string, spec: SamplePageSpec): SamplePageDrawing {
   const words = layOutWords(pageId, spec.text);
   const lineCount = words[words.length - 1].lineIndex + 1;
   const height = Math.max(MIN_PAGE_HEIGHT, MARGIN_TOP + lineCount * LINE_HEIGHT + MARGIN_BOTTOM);
@@ -52,7 +51,7 @@ export function drawMockPage(pageId: string, spec: MockPageSpec): MockPageDrawin
 </svg>`;
 
   return {
-    imageUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg),
+    svg: new Blob([svg], { type: 'image/svg+xml' }),
     width: PAGE_WIDTH,
     height,
     words,
@@ -105,7 +104,7 @@ function findPhraseWordIds(words: OcrWord[], phrase: string): string[] {
     const matches = target.every((t, offset) => normalize(words[start + offset].text) === t);
     if (matches) return words.slice(start, start + target.length).map((w) => w.id);
   }
-  throw new Error(`Mock phrase not found in page text: "${phrase}"`);
+  throw new Error(`Sample phrase not found in page text: "${phrase}"`);
 }
 
 function wordToSvgText(word: OcrWord): string {

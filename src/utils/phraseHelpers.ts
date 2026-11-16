@@ -11,7 +11,7 @@ export function stripEdgePunctuation(text: string): string {
 
 /**
  * Builds a Phrase from a set of OCR words: joins their text and grabs the surrounding context.
- * Used by the mock data now, and by the tap-to-select feature on the page view.
+ * Used by the sample pages, and by the tap-to-select feature on the page view.
  */
 export function buildPhraseFromWords(
   pageId: string,

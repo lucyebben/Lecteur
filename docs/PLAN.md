@@ -1,6 +1,6 @@
 # Lecteur — Architecture & Implementation Plan
 
-> Status: **milestone 1 (UI skeleton) done.** This doc is the living plan. When we make a decision, it goes in the
+> Status: **milestone 2 (photos + local storage) done.** This doc is the living plan. When we make a decision, it goes in the
 > [Decision log](#9-decision-log) at the bottom so we can always see *why* things are the way they are.
 
 ---
@@ -154,13 +154,16 @@ boxes already exist.
 
 ---
 
-## 4. Data model (draft)
+## 4. Data model
+
+The live definitions are in `src/types/models.ts` (shapes) and `src/db/database.ts` (tables + indexes).
+Below is the full picture, including fields later milestones will add.
 
 ```ts
-Page        { id, title?, bookId?, createdAt, image: Blob, thumbnail: Blob,
-              width, height, status: 'new'|'ocr-done'|'detected'|'reviewed' }
+Page        { id, title, createdAt, image: Blob, thumbnail: Blob,          // ✅ milestone 2
+              width, height, status: 'new'|'text-recognized'|'phrases-found'|'translated' }
 
-OcrResult   { pageId, engine: 'tesseract@x.y', lang: 'fra', createdAt,
+OcrResult   { pageId, engine: 'tesseract@x.y', createdAt,                 // ✅ table exists; filled in milestone 3
               words: OcrWord[] }            // raw output kept so we can re-run matching without re-running OCR
 OcrWord     { id, text, confidence, bbox:{x0,y0,x1,y1}, baseline, lineId, paragraphId }
 
@@ -177,6 +180,13 @@ Phrase      { id, pageId, text,                 // "s'était évanouie"
 TranslationCache { key, phrase, contextHash, provider, result, fetchedAt }
 ```
 
+**Database tables (version 1):** `pages` (indexed by `createdAt`), `ocrResults` (keyed by `pageId`),
+`phrases` (indexed by `pageId`, `createdAt`). New tables or indexes get added as `db.version(2)`, etc.;
+Dexie upgrades existing data in place.
+
+**Stored image:** rotated upright (EXIF orientation baked in), long side capped at 3200 px, JPEG quality 0.9;
+thumbnail 400 px, quality 0.75. The original file is not kept. See `src/pipeline/image/preparePhoto.ts`.
+
 Storing `engine` / `algorithmVersion` lets us re-process old pages when the detector improves, without
 re-uploading anything.
 
@@ -185,7 +195,7 @@ re-uploading anything.
 ## 5. Project structure
 
 Flat folders, one file per component, each component's styles in a `.module.css` file beside it.
-Folders get added (`pipeline/`, `db/`, `workers/`, `api/`) only when the milestone that needs them arrives.
+Folders get added only when the milestone that needs them arrives.
 
 ```
 lecteur/
@@ -194,37 +204,46 @@ lecteur/
 │   ├── main.tsx                   # entry point: starts React + the router
 │   ├── App.tsx                    # routes: which URL shows which screen
 │   ├── styles/global.css          # colors, fonts, button/input defaults
-│   ├── types/models.ts            # Page, OcrWord, Phrase — the shared data shapes
+│   ├── types/models.ts            # Page, OcrResult, OcrWord, Phrase — the shared data shapes
 │   ├── views/                     # one file per screen
-│   │   ├── LibraryView.tsx        #   "/"               grid of pages + Add page
+│   │   ├── BiblioView.tsx         #   "/"               grid of pages + Add page
 │   │   ├── PageView.tsx           #   "/pages/:pageId"  photo + overlay + phrases (the workspace)
-│   │   ├── VocabularyView.tsx     #   "/vocabulary"     every phrase, searchable
-│   │   ├── SettingsView.tsx       #   "/settings"       translation, storage, backup
+│   │   ├── VocabView.tsx          #   "/vocabulary"     every phrase, searchable
+│   │   ├── ReglosView.tsx         #   "/settings"       translation, storage, backup, sample pages
 │   │   └── NotFoundView.tsx
 │   ├── components/                # pieces the screens are built from
 │   │   ├── AppLayout.tsx          #   header + nav (bottom tabs on phone, top on iPad/desktop)
-│   │   ├── UploadButton.tsx
+│   │   ├── UploadButton.tsx       #   pick/take photos → saved pages
 │   │   ├── PageCard.tsx           #   one page in the library grid
 │   │   ├── StatusBadge.tsx
+│   │   ├── EditableTitle.tsx      #   page title + Rename
 │   │   ├── PagePhoto.tsx          #   photo + SVG word-box overlay, tap-to-select
 │   │   ├── ProcessingSteps.tsx    #   Read text → Find underlines → Translate
 │   │   ├── PhraseList.tsx
 │   │   └── PhraseCard.tsx         #   view/edit/delete one phrase
-│   ├── utils/
-│   │   ├── phraseHelpers.ts       #   build a Phrase (text + context) from OCR words
-│   │   ├── createId.ts
-│   │   └── comingSoon.ts          #   placeholder for buttons from later milestones
-│   └── mock/                      # milestone-1 stand-ins, deleted as real parts arrive
-│       ├── mockLibrary.ts         #   3 sample pages + the data functions views call
-│       └── drawMockPage.ts        #   draws a fake page photo as SVG, with matching word boxes
+│   ├── db/                        # the local database (IndexedDB via Dexie)
+│   │   ├── database.ts            #   tables + schema versions
+│   │   ├── libraryHooks.ts        #   READ: usePages(), usePhrasesForPage()… (live-updating)
+│   │   └── libraryActions.ts      #   WRITE: addPageFromPhoto(), deletePage(), savePhrase()…
+│   ├── pipeline/                  # image/text processing — no React in here
+│   │   └── image/preparePhoto.ts  #   rotate upright, resize, make thumbnail
+│   ├── samples/                   # opt-in sample pages ("Load sample pages" in Réglages)
+│   │   ├── samplePages.ts         #   the three sample pages + addSamplePages()
+│   │   └── drawSamplePage.ts      #   draws a fake page photo as SVG, with matching word boxes
+│   └── utils/
+│       ├── phraseHelpers.ts       #   build a Phrase (text + context) from OCR words
+│       ├── useObjectUrl.ts        #   turn a stored Blob into an <img>-able URL (and clean it up)
+│       ├── createId.ts
+│       └── comingSoon.ts          #   placeholder for buttons from later milestones
 └── docs/PLAN.md                   # this file
 ```
 
-Planned additions: `src/db/` (Dexie, milestone 2), `src/pipeline/` (OCR, underline detection, matching —
-pure functions with no React), `src/workers/`, `public/tesseract/`, `api/translate.ts`, `tests/fixtures/`.
+Planned additions: `src/pipeline/ocr/`, `src/pipeline/underline/`, `src/pipeline/match/`, `src/workers/`,
+`public/tesseract/`, `api/translate.ts`, `tests/fixtures/`.
 
 The rule of thumb: **`pipeline/` knows nothing about React, and `views/` knows nothing about pixels.**
-That keeps the hard algorithms testable on their own.
+And: **views read through `libraryHooks.ts` and write through `libraryActions.ts`**, never touching the
+database directly, so rules like "deleting a page deletes its phrases" live in one place.
 
 ---
 
@@ -272,13 +291,9 @@ computers would wipe your vocabulary. A JSON (+ images) export is cheap insuranc
 
 ---
 
-## 8. Open questions for you
+## 8. Open questions
 
-1. What do you underline with — pencil, black/blue pen, or a colored pen? Freehand or with a ruler?
-2. Where will you use the app — phone (take photo → upload in one step), desktop, or both?
-3. Translation: OK with a small serverless proxy holding an API key? Any preferred provider? Would dictionary
-   forms / short explanations (LLM-style) be valuable, or is plain translation enough?
-4. Could you photograph 5–10 real underlined pages for the test set?
+- None right now. (Earlier questions were answered on 2026-11-07; see the decision log.)
 
 ---
 
@@ -297,3 +312,7 @@ computers would wipe your vocabulary. A JSON (+ images) export is cheap insuranc
 | 2026-11-07 | Milestone order kept (UI → storage → OCR); underline prototyping deferred until test photos exist | Approved |
 | 2026-11-07 | UI: React Router for URLs, CSS Modules for styling, no UI component library | Done (milestone 1) |
 | 2026-11-07 | Manual selection: tap a word to start a phrase, tap the next word to extend it | Done (milestone 1) |
+| 2026-11-16 | Store only the prepared image (upright, ≤3200 px JPEG) + thumbnail, not the original file | Done (milestone 2) |
+| 2026-11-16 | Sample pages are opt-in (button in Réglages), not loaded automatically | Done (milestone 2) |
+| 2026-11-16 | Unsaved "+ Add phrase" drafts stay in memory until saved, so no blank phrases are left behind | Done (milestone 2) |
+| 2026-11-16 | Picking one photo opens it; picking several stays in the library | Done (milestone 2) |

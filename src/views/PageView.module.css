@@ -2,10 +2,6 @@
   margin-bottom: 1rem;
 }
 
-.header p {
-  margin: 0.2rem 0 0;
-  font-size: 0.85rem;
-}
 
 .back {
   display: inline-block;
@@ -14,11 +10,13 @@
   text-decoration: none;
 }
 
-.titleRow {
+.meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
 }
 
 /* Phone: photo on top, phrases underneath. */

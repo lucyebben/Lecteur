@@ -1,14 +1,19 @@
 // Every saved phrase from every page in one searchable list — for reviewing what you've collected.
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { getAllPhrases, getPage } from '../mock/mockLibrary';
+import { useAllPhrases, usePages } from '../db/libraryHooks';
 import styles from './VocabView.module.css';
 
 export default function VocabView() {
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
 
-  const phrases = getAllPhrases()
+  const allPhrases = useAllPhrases();
+  const pages = usePages();
+  if (!allPhrases || !pages) return <p className="muted">Loading…</p>;
+
+  const pageTitles = new Map(pages.map((page) => [page.id, page.title]));
+  const phrases = allPhrases
     .filter((p) => p.text.toLowerCase().includes(query) || p.translation.toLowerCase().includes(query))
     .sort((a, b) => a.text.localeCompare(b.text, 'fr'));
 
@@ -36,7 +41,7 @@ export default function VocabView() {
                 </span>
               </div>
               <Link to={`/pages/${phrase.pageId}`} className={styles.source}>
-                {getPage(phrase.pageId)?.title ?? 'page'}
+                {pageTitles.get(phrase.pageId) ?? 'page'}
               </Link>
             </li>
           ))}

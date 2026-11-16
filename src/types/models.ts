@@ -1,5 +1,5 @@
-// The core data shapes of the app. Every view and (later) the database use these.
-// They follow the data model in docs/PLAN.md, trimmed to what the UI skeleton needs.
+// The core data shapes of the app. Every view and the database (src/db/database.ts) use these.
+// They follow the data model in docs/PLAN.md.
 
 /** A rectangle in image pixel coordinates (origin = top-left of the photo). */
 export interface Box {
@@ -17,10 +17,19 @@ export interface Page {
   id: string;
   title: string;
   createdAt: number; // milliseconds since 1970 (what Date.now() returns)
-  imageUrl: string; // milestone 2: the photo becomes a Blob in IndexedDB; this becomes a URL made from it
-  width: number; // photo size in pixels — the overlay boxes are drawn in this coordinate system
+  image: Blob; // the photo, already rotated upright and resized (see src/pipeline/image/preparePhoto.ts)
+  thumbnail: Blob; // small version for the library grid
+  width: number; // size of `image` in pixels — OCR boxes and the overlay use this coordinate system
   height: number;
   status: PageStatus;
+}
+
+/** Everything OCR found on one page. Stored separately from the page so the list view stays fast. */
+export interface OcrResult {
+  pageId: string;
+  engine: string; // which OCR engine + version produced this, so old results can be re-run later
+  createdAt: number;
+  words: OcrWord[];
 }
 
 /** One word found by OCR, with where it sits on the photo. */
