@@ -6,9 +6,9 @@ import { Link, Outlet, useLocation } from 'react-router';
 import styles from './AppLayout.module.css';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Library', isActive: (path: string) => path === '/' || path.startsWith('/pages') },
-  { to: '/vocabulary', label: 'Vocabulary', isActive: (path: string) => path.startsWith('/vocabulary') },
-  { to: '/settings', label: 'Settings', isActive: (path: string) => path.startsWith('/settings') },
+  { to: '/', label: 'Biblio', isActive: (path: string) => path === '/' || path.startsWith('/pages') },
+  { to: '/vocabulary', label: 'Vocab', isActive: (path: string) => path.startsWith('/vocabulary') },
+  { to: '/settings', label: 'Reglos', isActive: (path: string) => path.startsWith('/settings') },
 ];
 
 export default function AppLayout() {

@@ -2,12 +2,12 @@
    Component-specific styles live next to each component in a *.module.css file. */
 
 :root {
-  --color-bg: #faf8f4;
+  --color-bg: #faf7f4;
   --color-surface: #ffffff;
   --color-text: #1f1d1a;
   --color-muted: #6b665e;
-  --color-border: #e4dfd5;
-  --color-accent: #2f5d8a;
+  --color-border: #cbc0b4;
+  --color-accent: #6e1800d9;
   --color-accent-soft: #e3ecf5;
   --color-marked: rgba(234, 179, 8, 0.3); /* highlight for underlined words on the photo */
   --color-marked-strong: rgba(47, 93, 138, 0.35); /* the currently selected phrase */
@@ -16,7 +16,7 @@
   --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-reading: 'Iowan Old Style', Georgia, serif;
 
-  --radius: 10px;
+  --radius: 4px;
   --nav-height: 56px;
 
   color-scheme: light;
@@ -58,7 +58,7 @@ button,
   font-size: 0.95rem;
   padding: 0.5rem 0.9rem;
   min-height: 40px; /* comfortable tap target on a phone */
-  border-radius: 8px;
+  border-radius: 4px;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
@@ -102,7 +102,7 @@ textarea {
   font-size: 16px; /* anything smaller makes iOS Safari zoom in when you tap the field */
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--color-surface);
   color: var(--color-text);
 }
