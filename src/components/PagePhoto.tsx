@@ -3,7 +3,7 @@
 // How the boxes stay lined up: the overlay is an <svg> stretched over the image, whose viewBox uses the
 // photo's own pixel size. So a word box stored as "x=100..250, y=140..170 in photo pixels" lands on
 // the right spot however big or small the photo is displayed — the browser does the scaling for us.
-import type { OcrWord, Phrase } from '../types/models';
+import type { OcrWord, Phrase, StrokeSegment } from '../types/models';
 import styles from './PagePhoto.module.css';
 
 interface PagePhotoProps {
@@ -14,6 +14,7 @@ interface PagePhotoProps {
   phrases: Phrase[];
   selectedPhraseId: string | null;
   showAllBoxes: boolean; // also outline words that aren't part of any phrase
+  strokes: StrokeSegment[]; // pencil strokes to draw (empty = none)
   zoomed: boolean;
   onWordTap: (wordId: string) => void;
 }
@@ -24,7 +25,8 @@ const BOX_PADDING = 3; // make tap targets a little bigger than the word itself
 export const LOW_CONFIDENCE = 0.6;
 
 export default function PagePhoto(props: PagePhotoProps) {
-  const { imageUrl, width, height, words, phrases, selectedPhraseId, showAllBoxes, zoomed, onWordTap } = props;
+  const { imageUrl, width, height, words, phrases, selectedPhraseId, showAllBoxes, strokes, zoomed, onWordTap } =
+    props;
 
   // Look-up table: word id → the phrase it belongs to (if any).
   const phraseOfWord = new Map<string, Phrase>();
@@ -57,6 +59,18 @@ export default function PagePhoto(props: PagePhotoProps) {
               </rect>
             );
           })}
+          {/* Pencil strokes on top, but not catching taps, so the words underneath stay tappable. */}
+          {strokes.map((stroke, i) => (
+            <line
+              key={i}
+              x1={stroke.x0}
+              y1={stroke.y0}
+              x2={stroke.x1}
+              y2={stroke.y1}
+              strokeWidth={Math.max(3, stroke.thickness + 2)}
+              className={styles.stroke}
+            />
+          ))}
         </svg>
       </div>
     </div>

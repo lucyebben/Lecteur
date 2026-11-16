@@ -3,12 +3,13 @@
 // IndexedDB stores *objects* (including binary Blobs like photos) in named "tables" — Dexie calls
 // them tables, IndexedDB calls them object stores. Everything lives only in this browser on this device.
 import Dexie, { type EntityTable } from 'dexie';
-import type { OcrResult, Page, Phrase } from '../types/models';
+import type { OcrResult, Page, Phrase, UnderlineResult } from '../types/models';
 
 export const db = new Dexie('lecteur') as Dexie & {
   pages: EntityTable<Page, 'id'>;
   ocrResults: EntityTable<OcrResult, 'pageId'>;
   phrases: EntityTable<Phrase, 'id'>;
+  underlineResults: EntityTable<UnderlineResult, 'pageId'>;
 };
 
 // The schema. Each string lists the table's key first, then the fields we want to *look things up by*
@@ -22,4 +23,10 @@ db.version(1).stores({
   pages: 'id, createdAt', //                 list pages newest-first
   ocrResults: 'pageId', //                   one per page, looked up by page
   phrases: 'id, pageId, createdAt', //       all phrases for one page
+});
+
+// Version 2 (milestone 4): adds the pencil strokes found on each page. Only the *new* table is listed;
+// Dexie keeps the existing ones and their data as they were.
+db.version(2).stores({
+  underlineResults: 'pageId', //             one per page, looked up by page
 });

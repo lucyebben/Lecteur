@@ -1,7 +1,6 @@
-// Shows the three pipeline steps (read text → find underlines → translate), which are done, the button
+// Shows the three pipeline steps (read text → find underlines → translate), which are done, the buttons
 // for the next step, and a progress bar while a step is running.
 import type { PageStatus } from '../types/models';
-import type { OcrProgress } from '../pipeline/ocr/recognizeText';
 import { comingSoon } from '../utils/comingSoon';
 import styles from './ProcessingSteps.module.css';
 
@@ -15,13 +14,23 @@ const STEPS_DONE: Record<PageStatus, number> = {
 
 const STEP_NAMES = ['Read text', 'Find underlines', 'Translate'];
 
-interface ProcessingStepsProps {
-  status: PageStatus;
-  progress: OcrProgress | null; // non-null while OCR is running
-  onReadText: () => void;
+/** What's running right now. `fraction` is null when we can't tell how far along it is. */
+export interface BusyState {
+  label: string;
+  fraction: number | null;
 }
 
-export default function ProcessingSteps({ status, progress, onReadText }: ProcessingStepsProps) {
+interface ProcessingStepsProps {
+  status: PageStatus;
+  busy: BusyState | null;
+  strokesFound: boolean; // has underline detection run on this page?
+  canReadAgain: boolean; // re-reading is only safe while the page has no phrases (their words would change)
+  onReadText: () => void;
+  onFindUnderlines: () => void;
+}
+
+export default function ProcessingSteps(props: ProcessingStepsProps) {
+  const { status, busy, strokesFound, canReadAgain, onReadText, onFindUnderlines } = props;
   const stepsDone = STEPS_DONE[status];
 
   return (
@@ -35,23 +44,29 @@ export default function ProcessingSteps({ status, progress, onReadText }: Proces
         ))}
       </ol>
 
-      {progress ? (
+      {busy ? (
         <div className={styles.progress} role="status">
           <span>
-            {progress.label}… {Math.round(progress.fraction * 100)}%
+            {busy.label}…{busy.fraction !== null && ` ${Math.round(busy.fraction * 100)}%`}
           </span>
-          <progress value={progress.fraction} max={1} />
+          {/* A <progress> with no value shows an "in progress, can't say how long" animation. */}
+          {busy.fraction !== null ? <progress value={busy.fraction} max={1} /> : <progress />}
         </div>
       ) : (
-        <>
+        <div className={styles.buttons}>
           {stepsDone === 0 && (
             <button className="primary small" onClick={onReadText}>
               Read text
             </button>
           )}
           {stepsDone === 1 && (
-            <button className="primary small" onClick={() => comingSoon('Finding underlines', 4)}>
-              Find underlines
+            <button className="primary small" onClick={onFindUnderlines}>
+              {strokesFound ? 'Find underlines again' : 'Find underlines'}
+            </button>
+          )}
+          {stepsDone === 1 && canReadAgain && (
+            <button className="small" onClick={onReadText}>
+              Read text again
             </button>
           )}
           {stepsDone === 2 && (
@@ -59,7 +74,7 @@ export default function ProcessingSteps({ status, progress, onReadText }: Proces
               Translate phrases
             </button>
           )}
-        </>
+        </div>
       )}
     </div>
   );

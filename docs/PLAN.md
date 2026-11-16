@@ -1,6 +1,6 @@
 # Lecteur — Architecture & Implementation Plan
 
-> Status: **milestone 3 (local OCR) done.** This doc is the living plan. When we make a decision, it goes in the
+> Status: **milestone 4 (pencil stroke detection) done.** This doc is the living plan. When we make a decision, it goes in the
 > [Decision log](#9-decision-log) at the bottom so we can always see *why* things are the way they are.
 
 ---
@@ -166,6 +166,36 @@ lighting, blur, grain, and 8 words underlined with wobbly gray pencil.
   right at the spine, where the word itself is tilted. **Milestone 4 should search for pencil in a band that
   tolerates ~±10 px**, or refine the baseline from the actual ink.
 
+### 3.7 How the detector got here (milestone 4)
+Measured on 6 synthetic phone photos (63 underlines; see `tools/underline-lab/`). Varied: typeface, tilt,
+spine curve, lighting, blur, grain, pencil darkness (some very faint), thickness, gap, wobble, broken strokes.
+
+**Result: 59 of 63 underlines found (94%), ~0.3 s per page.** 99 false alarms remain, almost all short
+pieces sitting at the baseline (a row of serif feet). Milestone 5 removes them by requiring a stroke to
+cover most of a word's width.
+
+What the measurements changed, in order:
+1. **"Keep long horizontal ink" alone: 86% found, 870 false alarms.** Blur fuses neighbouring letters, so rows
+   through the middle of a word look like long strokes.
+2. **Blank out the letters using OCR boxes** (everything above each word's baseline): false alarms dropped
+   to ~100–200. This made the detector depend on good baselines.
+3. **Baselines were worst on underlined words** — Tesseract stretches a word's box to include pencil under it
+   (or above it, from the previous line). `convertTesseractOutput.ts` now estimates each baseline twice
+   (from the box top and from the bottom) and, when they disagree, keeps the one that fits the neighbouring
+   words. Error on underlined words: 90% within 2.9 px (was 6.7).
+4. **Remove letter parts that poke below the baseline** (serif feet, tails, commas): narrow ink blobs touching
+   a letter body. An underline touching the letters forms a *long* blob, so it survives.
+5. **Ink cutoff lowered to 12% darker than paper** to catch faint pencil: 84% → 94% found.
+6. **Tried and dropped:** bridging small gaps along a stroke (it mostly chained letter fragments together:
+   +100 false alarms for no gain).
+7. **Shape checks:** strokes steeper than ~7° or much taller than a line are dropped. This removed diagonal
+   "strokes" that came from two em dashes on consecutive lines merging into one blob. A bug here (the line fit
+   was weighted wrongly and gave wild slopes) briefly cut recall to 60%; the scorer caught it immediately.
+
+**Still missed (4 of 63):** very faint *and* thin strokes, and one broken stroke drawn touching the letters.
+**Caveat:** all of this is on synthetic photos. Real pencil on real paper will differ; the settings in
+`DEFAULT_SETTINGS` are the knobs to re-tune once real test photos exist.
+
 ---
 
 ## 4. Data model
@@ -183,7 +213,8 @@ OcrWord     { id, text, confidence: 0–1, bbox:{x0,y0,x1,y1},              // �
               baseline,       // y of the line the letters sit on, at this word (see §3.6)
               lineIndex }     // which printed line, counted down the page
 
-UnderlineResult { pageId, algorithmVersion, segments: { x0, y0, x1, y1, thickness }[] }
+UnderlineResult { pageId, algorithm, createdAt, textHeight,               // ✅ milestone 4
+              segments: { x0, y0, x1, y1, thickness, darkness, evenness }[] }   // pencil strokes only
 
 Phrase      { id, pageId, text,                 // "s'était évanouie"
               wordIds: string[],
@@ -197,7 +228,8 @@ TranslationCache { key, phrase, contextHash, provider, result, fetchedAt }
 ```
 
 **Database tables (version 1):** `pages` (indexed by `createdAt`), `ocrResults` (keyed by `pageId`),
-`phrases` (indexed by `pageId`, `createdAt`). New tables or indexes get added as `db.version(2)`, etc.;
+`phrases` (indexed by `pageId`, `createdAt`). **Version 2** adds `underlineResults` (keyed by `pageId`).
+New tables or indexes get added as a new `db.version(n)`;
 Dexie upgrades existing data in place.
 
 **Stored image:** rotated upright (EXIF orientation baked in), long side capped at 3200 px, JPEG quality 0.9;
@@ -243,9 +275,13 @@ lecteur/
 │   │   └── libraryActions.ts      #   WRITE: addPageFromPhoto(), deletePage(), savePhrase()…
 │   ├── pipeline/                  # image/text processing — no React in here
 │   │   ├── image/preparePhoto.ts  #   rotate upright, resize, make thumbnail
-│   │   └── ocr/
-│   │       ├── recognizeText.ts   #   runs Tesseract (background thread, self-hosted files)
-│   │       └── convertTesseractOutput.ts  # Tesseract's tree → our OcrWord list + baselines (pure)
+│   │   ├── ocr/
+│   │   │   ├── recognizeText.ts   #   runs Tesseract (background thread, self-hosted files)
+│   │   │   └── convertTesseractOutput.ts  # Tesseract's tree → our OcrWord list + baselines (pure)
+│   │   └── underline/
+│   │       ├── detectUnderlines.ts       # the detector: pixels + words → pencil strokes (pure)
+│   │       ├── underlineWorker.ts        # runs it on a background thread
+│   │       └── findUnderlineStrokes.ts   # what the app calls
 │   ├── samples/                   # opt-in sample pages ("Load sample pages" in Reglages)
 │   │   ├── samplePages.ts         #   the three sample pages + addSamplePages()
 │   │   └── drawSamplePage.ts      #   draws a fake page photo as SVG, with matching word boxes
@@ -254,12 +290,13 @@ lecteur/
 │       ├── useObjectUrl.ts        #   turn a stored Blob into an <img>-able URL (and clean it up)
 │       ├── createId.ts
 │       └── comingSoon.ts          #   placeholder for buttons from later milestones
+├── tools/underline-lab/           # measure + tune detection outside the app (see its README)
 ├── scripts/copyTesseractFiles.mjs # copies Tesseract's engine + French data into public/tesseract/
 ├── public/tesseract/              # (generated, not in git) served by the app itself, never a CDN
 └── docs/PLAN.md                   # this file
 ```
 
-Planned additions: `src/pipeline/underline/`, `src/pipeline/match/`, `api/translate.ts`, `tests/fixtures/`.
+Planned additions: `src/pipeline/match/`, `api/translate.ts`, `tests/fixtures/`.
 
 The rule of thumb: **`pipeline/` knows nothing about React, and `views/` knows nothing about pixels.**
 And: **views read through `libraryHooks.ts` and write through `libraryActions.ts`**, never touching the
@@ -343,3 +380,9 @@ computers would wipe your vocabulary. A JSON (+ images) export is cheap insuranc
 | 2026-11-16 | OCR "words" with no letters or digits (\|, —, specks) are discarded as noise | Done (milestone 3) |
 | 2026-11-16 | Per-word baseline estimated from neighbouring words, not Tesseract's straight line (§3.6) | Done (milestone 3) |
 | 2026-11-16 | No accents in UI words (Bibliotheque, Reglages) | Done |
+| 2026-11-16 | Underline detection is hand-written TypeScript (no OpenCV), run in a Web Worker | Done (milestone 4) |
+| 2026-11-16 | Detector uses OCR word boxes to blank out letters, so it runs after "Read text" | Done (milestone 4) |
+| 2026-11-16 | Milestone 4 stores strokes only; matching strokes to words is milestone 5 | Done (milestone 4) |
+| 2026-11-16 | Baselines: two estimates per word (from box top and bottom), neighbours break ties (§3.7) | Done (milestone 4) |
+| 2026-11-16 | "Read text again" only while a page has no phrases; it clears that page's strokes | Done (milestone 4) |
+| 2026-11-16 | Test tools live in `tools/underline-lab/`; generated photos are not committed | Done (milestone 4) |

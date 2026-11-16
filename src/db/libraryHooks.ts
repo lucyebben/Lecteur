@@ -23,6 +23,11 @@ export function useOcrWords(pageId: string) {
   return useLiveQuery(async () => (await db.ocrResults.get(pageId))?.words ?? [], [pageId]);
 }
 
+/** Pencil strokes found on one page (an empty list if detection hasn't run yet). */
+export function useUnderlineStrokes(pageId: string) {
+  return useLiveQuery(async () => (await db.underlineResults.get(pageId))?.segments ?? [], [pageId]);
+}
+
 /** Phrases on one page, in the order they were added. */
 export function usePhrasesForPage(pageId: string) {
   return useLiveQuery(() => db.phrases.where('pageId').equals(pageId).sortBy('createdAt'), [pageId]);
