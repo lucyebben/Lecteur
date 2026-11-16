@@ -53,3 +53,10 @@
   stroke: var(--color-accent);
   stroke-width: 2;
 }
+
+/* OCR wasn't sure about this word: likely a misread worth checking. */
+.doubtful {
+  stroke: var(--color-danger);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}

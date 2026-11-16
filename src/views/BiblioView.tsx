@@ -27,7 +27,7 @@ export default function BiblioView() {
         <p className={styles.empty}>
           No pages yet. Photograph a page you've underlined and add it here.
           <br />
-          (To try things out first, load the sample pages from <Link to="/settings">Réglages</Link>.)
+          (To try things out first, load the sample pages from <Link to="/settings">Reglages</Link>.)
         </p>
       ) : (
         <div className={styles.grid}>

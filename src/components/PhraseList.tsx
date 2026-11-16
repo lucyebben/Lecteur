@@ -28,8 +28,8 @@ export default function PhraseList(props: PhraseListProps) {
       {phrases.length === 0 && (
         <p className={styles.hint}>
           {hasText
-            ? 'No underlined phrases found. Tap words on the photo to add them.'
-            : 'This page hasn’t been processed yet. Press “Process page” to find the underlined words.'}
+            ? 'No phrases yet. Tap words on the photo to add them.'
+            : 'This page’s text hasn’t been read yet. Press “Read text” above.'}
         </p>
       )}
 

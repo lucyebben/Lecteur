@@ -1,6 +1,6 @@
 # Lecteur — Architecture & Implementation Plan
 
-> Status: **milestone 2 (photos + local storage) done.** This doc is the living plan. When we make a decision, it goes in the
+> Status: **milestone 3 (local OCR) done.** This doc is the living plan. When we make a decision, it goes in the
 > [Decision log](#9-decision-log) at the bottom so we can always see *why* things are the way they are.
 
 ---
@@ -152,6 +152,20 @@ Detection will never be 100%. The page view will let you **tap any OCR word to t
 That makes the app useful even on photos where detection struggles, and it's cheap to build because the OCR word
 boxes already exist.
 
+### 3.6 Findings from milestone 3 (OCR on a synthetic test photo)
+Measured on a generated phone-style photo: French book text, 1.8° tilt, a curve near the spine, uneven
+lighting, blur, grain, and 8 words underlined with wobbly gray pencil.
+- **OCR accuracy: 98.2%** of words exactly right; **all 8 underlined words read correctly.** Pencil underlines
+  don't seem to hurt Tesseract, so the "erase underlines before OCR" experiment (§3.2) isn't urgent.
+- **Tesseract sometimes includes the pencil line in an underlined word's box.** So a word's box bottom is *not*
+  a reliable baseline exactly on the words we care about. (Flip side: a box that pokes below its neighbours'
+  baseline is itself a hint that the word is underlined.)
+- **Tesseract's per-line baseline is a straight line**, which drifts off on curved lines. We estimate each word's
+  baseline from nearby words instead (see `convertTesseractOutput.ts`). Error vs. the true baseline: median
+  1.7 px, 90% within 4 px, worst ~13 px (word height ≈ 32 px). The worst cases are words at the start of a line
+  right at the spine, where the word itself is tilted. **Milestone 4 should search for pencil in a band that
+  tolerates ~±10 px**, or refine the baseline from the actual ink.
+
 ---
 
 ## 4. Data model
@@ -163,9 +177,11 @@ Below is the full picture, including fields later milestones will add.
 Page        { id, title, createdAt, image: Blob, thumbnail: Blob,          // ✅ milestone 2
               width, height, status: 'new'|'text-recognized'|'phrases-found'|'translated' }
 
-OcrResult   { pageId, engine: 'tesseract@x.y', createdAt,                 // ✅ table exists; filled in milestone 3
-              words: OcrWord[] }            // raw output kept so we can re-run matching without re-running OCR
-OcrWord     { id, text, confidence, bbox:{x0,y0,x1,y1}, baseline, lineId, paragraphId }
+OcrResult   { pageId, engine, createdAt, words: OcrWord[] }              // ✅ milestone 3
+              // raw output kept so we can re-run matching without re-running OCR
+OcrWord     { id, text, confidence: 0–1, bbox:{x0,y0,x1,y1},              // ✅ milestone 3
+              baseline,       // y of the line the letters sit on, at this word (see §3.6)
+              lineIndex }     // which printed line, counted down the page
 
 UnderlineResult { pageId, algorithmVersion, segments: { x0, y0, x1, y1, thickness }[] }
 
@@ -226,8 +242,11 @@ lecteur/
 │   │   ├── libraryHooks.ts        #   READ: usePages(), usePhrasesForPage()… (live-updating)
 │   │   └── libraryActions.ts      #   WRITE: addPageFromPhoto(), deletePage(), savePhrase()…
 │   ├── pipeline/                  # image/text processing — no React in here
-│   │   └── image/preparePhoto.ts  #   rotate upright, resize, make thumbnail
-│   ├── samples/                   # opt-in sample pages ("Load sample pages" in Réglages)
+│   │   ├── image/preparePhoto.ts  #   rotate upright, resize, make thumbnail
+│   │   └── ocr/
+│   │       ├── recognizeText.ts   #   runs Tesseract (background thread, self-hosted files)
+│   │       └── convertTesseractOutput.ts  # Tesseract's tree → our OcrWord list + baselines (pure)
+│   ├── samples/                   # opt-in sample pages ("Load sample pages" in Reglages)
 │   │   ├── samplePages.ts         #   the three sample pages + addSamplePages()
 │   │   └── drawSamplePage.ts      #   draws a fake page photo as SVG, with matching word boxes
 │   └── utils/
@@ -235,11 +254,12 @@ lecteur/
 │       ├── useObjectUrl.ts        #   turn a stored Blob into an <img>-able URL (and clean it up)
 │       ├── createId.ts
 │       └── comingSoon.ts          #   placeholder for buttons from later milestones
+├── scripts/copyTesseractFiles.mjs # copies Tesseract's engine + French data into public/tesseract/
+├── public/tesseract/              # (generated, not in git) served by the app itself, never a CDN
 └── docs/PLAN.md                   # this file
 ```
 
-Planned additions: `src/pipeline/ocr/`, `src/pipeline/underline/`, `src/pipeline/match/`, `src/workers/`,
-`public/tesseract/`, `api/translate.ts`, `tests/fixtures/`.
+Planned additions: `src/pipeline/underline/`, `src/pipeline/match/`, `api/translate.ts`, `tests/fixtures/`.
 
 The rule of thumb: **`pipeline/` knows nothing about React, and `views/` knows nothing about pixels.**
 And: **views read through `libraryHooks.ts` and write through `libraryActions.ts`**, never touching the
@@ -313,6 +333,13 @@ computers would wipe your vocabulary. A JSON (+ images) export is cheap insuranc
 | 2026-11-07 | UI: React Router for URLs, CSS Modules for styling, no UI component library | Done (milestone 1) |
 | 2026-11-07 | Manual selection: tap a word to start a phrase, tap the next word to extend it | Done (milestone 1) |
 | 2026-11-16 | Store only the prepared image (upright, ≤3200 px JPEG) + thumbnail, not the original file | Done (milestone 2) |
-| 2026-11-16 | Sample pages are opt-in (button in Réglages), not loaded automatically | Done (milestone 2) |
+| 2026-11-16 | Sample pages are opt-in (button in Reglages), not loaded automatically | Done (milestone 2) |
 | 2026-11-16 | Unsaved "+ Add phrase" drafts stay in memory until saved, so no blank phrases are left behind | Done (milestone 2) |
 | 2026-11-16 | Picking one photo opens it; picking several stays in the library | Done (milestone 2) |
+| 2026-11-16 | OCR: Tesseract.js 7, LSTM engine only, French `4.0.0_best_int` data (most accurate model, 0.7 MB) | Done (milestone 3) |
+| 2026-11-16 | Tesseract files copied from node_modules into `public/tesseract/` before dev/build, not committed | Done (milestone 3) |
+| 2026-11-16 | Tesseract.js loaded on demand (only when "Read text" is pressed); one worker reused per session | Done (milestone 3) |
+| 2026-11-16 | OCR runs when you press "Read text", not automatically on upload (may automate in milestone 7) | Done (milestone 3) |
+| 2026-11-16 | OCR "words" with no letters or digits (\|, —, specks) are discarded as noise | Done (milestone 3) |
+| 2026-11-16 | Per-word baseline estimated from neighbouring words, not Tesseract's straight line (§3.6) | Done (milestone 3) |
+| 2026-11-16 | No accents in UI words (Bibliotheque, Reglages) | Done |

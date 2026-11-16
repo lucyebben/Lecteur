@@ -11,8 +11,16 @@ import PagePhoto from '../components/PagePhoto';
 import PhraseList from '../components/PhraseList';
 import ProcessingSteps from '../components/ProcessingSteps';
 import StatusBadge from '../components/StatusBadge';
-import { deletePage, deletePhrase, renamePage, savePhrase, updatePhrase } from '../db/libraryActions';
+import {
+  deletePage,
+  deletePhrase,
+  readPageText,
+  renamePage,
+  savePhrase,
+  updatePhrase,
+} from '../db/libraryActions';
 import { useOcrWords, usePage, usePhrasesForPage } from '../db/libraryHooks';
+import type { OcrProgress } from '../pipeline/ocr/recognizeText';
 import type { OcrWord, Page, Phrase } from '../types/models';
 import { createId } from '../utils/createId';
 import { buildPhraseFromWords } from '../utils/phraseHelpers';
@@ -51,6 +59,7 @@ function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
   const [selectedPhraseId, setSelectedPhraseId] = useState<string | null>(null);
   const [showAllBoxes, setShowAllBoxes] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState<OcrProgress | null>(null);
 
   // A phrase you're typing in with "+ Add phrase" stays here, unsaved, until you press Save —
   // so leaving the page halfway through doesn't leave a blank phrase in your library.
@@ -121,6 +130,22 @@ function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
     setSelectedPhraseId(blank.id);
   }
 
+  async function handleReadText() {
+    setOcrProgress({ label: 'Starting', fraction: 0 });
+    try {
+      const wordCount = await readPageText(page, setOcrProgress);
+      if (wordCount === 0) {
+        window.alert('No text was found on this photo. Is it in focus, well lit, and the right way up?');
+      } else {
+        setShowAllBoxes(true); // show what OCR found, so you can judge how well it did
+      }
+    } catch (error) {
+      window.alert(`Reading the text failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setOcrProgress(null);
+    }
+  }
+
   async function handleDeletePage() {
     const ok = window.confirm(`Delete “${page.title}” and its ${savedPhrases.length} phrases? This can’t be undone.`);
     if (!ok) return;
@@ -132,7 +157,7 @@ function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
     <>
       <div className={styles.header}>
         <Link to="/" className={styles.back}>
-          ← Bibliothèque
+          ← Bibliotheque
         </Link>
         <EditableTitle title={page.title} onRename={(title) => void renamePage(page.id, title)} />
         <div className={styles.meta}>
@@ -143,7 +168,7 @@ function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
 
       <div className={styles.workspace}>
         <div className={styles.photoColumn}>
-          <ProcessingSteps status={page.status} />
+          <ProcessingSteps status={page.status} progress={ocrProgress} onReadText={handleReadText} />
           <div className={styles.photoTools}>
             <label className={styles.toggle}>
               <input type="checkbox" checked={showAllBoxes} onChange={(e) => setShowAllBoxes(e.target.checked)} />
@@ -153,6 +178,11 @@ function PageWorkspace({ page, words, savedPhrases }: PageWorkspaceProps) {
               {zoomed ? 'Zoom out' : 'Zoom in'}
             </button>
           </div>
+          {showAllBoxes && words.length > 0 && (
+            <p className={styles.legend}>
+              {words.length} words read. Red dashed outline = OCR wasn’t sure (tap and hold a box to see the word).
+            </p>
+          )}
           <PagePhoto
             imageUrl={imageUrl}
             width={page.width}

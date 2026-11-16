@@ -20,6 +20,9 @@ interface PagePhotoProps {
 
 const BOX_PADDING = 3; // make tap targets a little bigger than the word itself
 
+/** Below this OCR confidence, "Show all word boxes" outlines the word as doubtful. */
+export const LOW_CONFIDENCE = 0.6;
+
 export default function PagePhoto(props: PagePhotoProps) {
   const { imageUrl, width, height, words, phrases, selectedPhraseId, showAllBoxes, zoomed, onWordTap } = props;
 
@@ -36,7 +39,8 @@ export default function PagePhoto(props: PagePhotoProps) {
             const phrase = phraseOfWord.get(word.id);
             let className = styles.word;
             if (phrase) className += ' ' + (phrase.id === selectedPhraseId ? styles.selected : styles.marked);
-            else if (showAllBoxes) className += ' ' + styles.outlined;
+            else if (showAllBoxes)
+              className += ' ' + (word.confidence < LOW_CONFIDENCE ? styles.doubtful : styles.outlined);
 
             return (
               <rect
@@ -49,7 +53,7 @@ export default function PagePhoto(props: PagePhotoProps) {
                 className={className}
                 onClick={() => onWordTap(word.id)}
               >
-                <title>{word.text}</title>
+                <title>{`${word.text} (${Math.round(word.confidence * 100)}% sure)`}</title>
               </rect>
             );
           })}

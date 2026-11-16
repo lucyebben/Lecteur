@@ -1,7 +1,7 @@
 // Three sample pages in different stages of processing, for trying the app before real OCR exists.
 //
 // Nothing loads them automatically: your library starts empty, and the "Load sample pages" button in
-// Réglages calls addSamplePages() below. They're saved to the database exactly like real pages
+// Reglages calls addSamplePages() below. They're saved to the database exactly like real pages
 // (the drawn image even goes through the same photo preparation as an upload), so the rest of the
 // app can't tell them apart.
 
