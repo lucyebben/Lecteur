@@ -1,0 +1,10 @@
+# The photos themselves stay out of git (they're pages of a published book) — see README.md.
+*.jpg
+*.jpeg
+# Files the lab generates from them
+*.gray
+*.size.json
+*.blocks.json
+*.words.json
+*.strokes.json
+steps*

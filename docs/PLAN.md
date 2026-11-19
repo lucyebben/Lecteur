@@ -1,6 +1,6 @@
 # Lecteur — Architecture & Implementation Plan
 
-> Status: **milestone 4 (pencil stroke detection) done.** This doc is the living plan. When we make a decision, it goes in the
+> Status: **milestone 4 (pencil stroke detection) done, retuned on real photos.** This doc is the living plan. When we make a decision, it goes in the
 > [Decision log](#9-decision-log) at the bottom so we can always see *why* things are the way they are.
 
 ---
@@ -196,6 +196,42 @@ What the measurements changed, in order:
 **Caveat:** all of this is on synthetic photos. Real pencil on real paper will differ; the settings in
 `DEFAULT_SETTINGS` are the knobs to re-tune once real test photos exist.
 
+### 3.8 Retuning on real photos (2026-11-19)
+Three real phone photos of pencil-underlined pages (*La Peste*, pp. 36, 37, 39; 45 underlined words), scored word
+by word with `tools/underline-lab/score_words.mjs`. The photos aren't in git; their truth files are, in
+`tools/underline-lab/real-photos/`.
+
+| | Underlined words found | Wrong words | False strokes |
+|---|---|---|---|
+| Milestone 4 detector, real photos | 35 of 45 (78%) | 22 | 143 of 175 |
+| **Retuned**, real photos | **44 of 45 (98%)** | **1** | 24 of 58 |
+| Retuned, synthetic set | 52 of 63 underlines (83%, was 94%) | — | 7 (was 99) |
+
+What real photos taught us, in the order the fixes were made:
+1. **Real pencil sits well below the text** (a quarter to half a line height) and is a smooth curve, not a jittery
+   straight line like the synthetic pencil.
+2. **Tesseract's boxes are often wrong on real photos**: stretched upward over the previous line's underline,
+   covering two lines near the spine, stopping a letter short, or missing words entirely. Blanking letters from
+   the top of OCR's box erased underlines. Fix: blank from the baseline up by a letter's height instead.
+3. **Tesseract reads some pencil lines as "words"** (e.g. "08", 22% confidence). Low-confidence words with few
+   letters are no longer used for blanking.
+4. **Baselines are now measured from the ink**, not OCR's boxes: along every printed line, short pieces find the
+   bottom edge of the dense lowercase band. Each spot takes a vote from nearby pieces that leans upward, because
+   underlined pieces vote too low. The blanking then covers whole lines, including words OCR missed and dashes.
+5. **Only the page's own column** is searched, found from where OCR's words cluster. That ignores the facing page
+   and margin marks (arrows, ticks).
+6. **Final check — evenness.** Remaining false strokes were slivers along letter bottoms whose darkness flickers;
+   real pencil is steady. Strokes with evenness below 0.5 are dropped.
+7. **Tried and rejected:** a sloped line fitted through the baseline votes (followed the bad votes), stopping the
+   blanking a little above the baseline (recovers touching underlines but adds ~70 wrong words), a minimum stroke
+   thickness (in pixels, so resolution-dependent, and it cuts thin pencil), a longer minimum stroke length
+   (loses short underlined words).
+
+**Known limits.** A pencil line drawn *touching* the letters can't be told apart from the bottoms of the letters
+(that's most of the synthetic misses; none of the real underlines touch). Short false strokes remain at line starts
+where the page curls into the spine; they're too short to make a word look underlined, and milestone 5's matching
+should ignore them. **Three pages is a small sample**: more real photos would make these numbers trustworthy.
+
 ---
 
 ## 4. Data model
@@ -386,3 +422,7 @@ computers would wipe your vocabulary. A JSON (+ images) export is cheap insuranc
 | 2026-11-16 | Baselines: two estimates per word (from box top and bottom), neighbours break ties (§3.7) | Done (milestone 4) |
 | 2026-11-16 | "Read text again" only while a page has no phrases; it clears that page's strokes | Done (milestone 4) |
 | 2026-11-16 | Test tools live in `tools/underline-lab/`; generated photos are not committed | Done (milestone 4) |
+| 2026-11-19 | Real photos (truth files only, not the photos) are the main reference for tuning detection | Done |
+| 2026-11-19 | Detector measures baselines from the ink along whole lines; OCR boxes are only a starting point | Done |
+| 2026-11-19 | Detector only searches the page's main text column (ignores facing page and margins) | Done |
+| 2026-11-19 | Underline detection algorithm "long-strokes v2" (pages processed by v1 show the old strokes until re-run) | Done |

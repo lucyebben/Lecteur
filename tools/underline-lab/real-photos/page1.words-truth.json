@@ -1,0 +1,29 @@
+{
+ "notes": "Page 37. Small pencil tick in the right margin is not an underline.",
+ "underlined": [
+  {
+   "text": "estompées",
+   "x0": 278,
+   "x1": 450,
+   "baseline": 314
+  },
+  {
+   "text": "montra",
+   "x0": 289,
+   "x1": 399,
+   "baseline": 1103
+  },
+  {
+   "text": "tatillon",
+   "x0": 416,
+   "x1": 528,
+   "baseline": 1102
+  },
+  {
+   "text": "allumettes",
+   "x0": 528,
+   "x1": 704,
+   "baseline": 1323
+  }
+ ]
+}

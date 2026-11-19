@@ -1,0 +1,113 @@
+{
+ "notes": "Page 39. \"En quelques\" is NOT underlined. Margin arrow at right of \"Réponse négative\" is not an underline.",
+ "underlined": [
+  {
+   "text": "mesure",
+   "x0": 185,
+   "x1": 308,
+   "baseline": 174
+  },
+  {
+   "text": "faubourg",
+   "x0": 459,
+   "x1": 629,
+   "baseline": 254
+  },
+  {
+   "text": "délire",
+   "x0": 1031,
+   "x1": 1143,
+   "baseline": 296
+  },
+  {
+   "text": "suppurer",
+   "x0": 663,
+   "x1": 819,
+   "baseline": 396
+  },
+  {
+   "text": "abcès",
+   "x0": 994,
+   "x1": 1100,
+   "baseline": 634
+  },
+  {
+   "text": "bistouri",
+   "x0": 638,
+   "x1": 769,
+   "baseline": 682
+  },
+  {
+   "text": "déversaient",
+   "x0": 202,
+   "x1": 398,
+   "baseline": 727
+  },
+  {
+   "text": "gnaient",
+   "x0": 213,
+   "x1": 343,
+   "baseline": 778
+  },
+  {
+   "text": "écartelés",
+   "x0": 356,
+   "x1": 512,
+   "baseline": 781
+  },
+  {
+   "text": "taches",
+   "x0": 686,
+   "x1": 793,
+   "baseline": 778
+  },
+  {
+   "text": "regonflait",
+   "x0": 218,
+   "x1": 378,
+   "baseline": 875
+  },
+  {
+   "text": "épouvantable",
+   "x0": 397,
+   "x1": 637,
+   "baseline": 922
+  },
+  {
+   "text": "C'est",
+   "x0": 445,
+   "x1": 531,
+   "baseline": 1015
+  },
+  {
+   "text": "que",
+   "x0": 548,
+   "x1": 610,
+   "baseline": 1015
+  },
+  {
+   "text": "préfecture",
+   "x0": 688,
+   "x1": 864,
+   "baseline": 1106
+  },
+  {
+   "text": "s'interroger",
+   "x0": 505,
+   "x1": 713,
+   "baseline": 1154
+  },
+  {
+   "text": "songeât",
+   "x0": 769,
+   "x1": 899,
+   "baseline": 1289
+  },
+  {
+   "text": "affolement",
+   "x0": 705,
+   "x1": 914,
+   "baseline": 1911
+  }
+ ]
+}
