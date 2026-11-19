@@ -204,8 +204,10 @@ by word with `tools/underline-lab/score_words.mjs`. The photos aren't in git; th
 | | Underlined words found | Wrong words | False strokes |
 |---|---|---|---|
 | Milestone 4 detector, real photos | 35 of 45 (78%) | 22 | 143 of 175 |
-| **Retuned**, real photos | **44 of 45 (98%)** | **1** | 24 of 58 |
-| Retuned, synthetic set | 52 of 63 underlines (83%, was 94%) | — | 7 (was 99) |
+| Retuned, real photos | 44 of 45 (98%) | 1 | 24 of 58 |
+| **+ length in character widths**, real photos | **44 of 45 (98%)** | **0** | **5 of 37** |
+| Same, real photos enlarged to app size (2400 × 3200) | 43 of 45 (96%) | 1 | 5 of 37 |
+| Same, synthetic set | 48 of 63 underlines (76%, was 94%) | — | 0 (was 99) |
 
 What real photos taught us, in the order the fixes were made:
 1. **Real pencil sits well below the text** (a quarter to half a line height) and is a smooth curve, not a jittery
@@ -222,15 +224,21 @@ What real photos taught us, in the order the fixes were made:
    and margin marks (arrows, ticks).
 6. **Final check — evenness.** Remaining false strokes were slivers along letter bottoms whose darkness flickers;
    real pencil is steady. Strokes with evenness below 0.5 are dropped.
-7. **Tried and rejected:** a sloped line fitted through the baseline votes (followed the bad votes), stopping the
+7. **Final check — length, in character widths** (your suggestion). Measured: every false stroke was 1.8–3.7
+   characters long; real underline strokes had a median of 7.6, and the only short ones were *fragments* of longer
+   underlines. So broken strokes are first rejoined across gaps of up to 2.5 characters (less than a short word
+   plus its spaces, so separate underlines stay separate), then strokes shorter than 3 characters are dropped.
+   Character width is measured per page from OCR's words, so it works at any photo distance.
+8. **Tried and rejected:** a sloped line fitted through the baseline votes (followed the bad votes), stopping the
    blanking a little above the baseline (recovers touching underlines but adds ~70 wrong words), a minimum stroke
    thickness (in pixels, so resolution-dependent, and it cuts thin pencil), a longer minimum stroke length
    (loses short underlined words).
 
 **Known limits.** A pencil line drawn *touching* the letters can't be told apart from the bottoms of the letters
-(that's most of the synthetic misses; none of the real underlines touch). Short false strokes remain at line starts
-where the page curls into the spine; they're too short to make a word look underlined, and milestone 5's matching
-should ignore them. **Three pages is a small sample**: more real photos would make these numbers trustworthy.
+(that's most of the synthetic misses; none of the real underlines touch). About five stray strokes remain across the three pages; none
+covers enough of a word to make it look underlined. The synthetic set loses some single short words (*et*, *les*)
+to the length check; a 3.5-character minimum would remove the last strays on the real photos at the cost of
+3-letter words. **Three pages is a small sample**: more real photos would make these numbers trustworthy.
 
 ---
 
@@ -426,3 +434,4 @@ computers would wipe your vocabulary. A JSON (+ images) export is cheap insuranc
 | 2026-11-19 | Detector measures baselines from the ink along whole lines; OCR boxes are only a starting point | Done |
 | 2026-11-19 | Detector only searches the page's main text column (ignores facing page and margins) | Done |
 | 2026-11-19 | Underline detection algorithm "long-strokes v2" (pages processed by v1 show the old strokes until re-run) | Done |
+| 2026-11-19 | Stroke lengths measured in character widths: rejoin gaps ≤ 2.5 chars, drop strokes < 3 chars | Done |

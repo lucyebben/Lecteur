@@ -43,10 +43,12 @@ export const DEFAULT_SETTINGS = {
   minStrokeLength: 1.0, //     × text height: shorter horizontal ink is treated as part of a letter
   verticalSlack: 0.07, //      × text height: how far a stroke may wander up/down and still count as "flat"
   maxThickness: 0.35, //       × text height: thicker than this is a blob or bold print, not a pencil line
-  minUnderlineLength: 1.0, //  × text height: shortest finished stroke (after rejoining broken pieces) kept
+  minUnderlineChars: 3, //     × character width: shortest finished stroke kept (after rejoining broken pieces).
+  //                             Real underlines run the length of a word or more; stray marks are ~2 letters.
   minEvenness: 0.5, //         0–1: pencil is steady along its length; slivers flicker between letters and gaps
   maxSlope: 0.12, //           steepest a stroke may be (0.12 ≈ 7°): pages tilt a little in photos, never a lot
-  maxJoinGap: 0.7, //          × text height: largest gap bridged when reconnecting a broken stroke
+  maxJoinGapChars: 2.5, //     × character width: largest gap bridged when reconnecting a broken stroke —
+  //                             less than a short word plus its spaces, so separate underlines stay separate
   voteReach: 2, //             × text height: how far along the line a piece looks for baseline votes
   voteQuantile: 0.1, //        which vote to take, from highest (0) to lowest (1); low = ignore underlined pieces
   bodyMargin: 0, //            × text height: letter bodies are blanked down to this far above the baseline
@@ -80,11 +82,13 @@ export function detectUnderlines(
   const strokes = findLongStrokes(ink, area, slack, minLength);
   watch?.('strokes', strokes, area);
   const segments = groupStrokes(strokes, area, slack, darkness, textHeight * settings.maxThickness, settings.maxSlope);
-  const joined = joinBrokenStrokes(segments, textHeight * settings.maxJoinGap, slack);
-  // Last checks. On real photos, the leftover false strokes were short slivers along the bottoms of letters,
-  // whose darkness flickers between letter and gap; real pencil is steady along its length.
+  const charWidth = measureCharWidth(words, textHeight);
+  const joined = joinBrokenStrokes(segments, charWidth * settings.maxJoinGapChars, slack);
+  // Last checks. On real photos the leftover false strokes were short (about 2 letters long) slivers along the
+  // bottoms of letters, whose darkness flickers between letter and gap. Real underlines are longer — at least
+  // a word — and pencil is steady along its length.
   const kept = joined.filter(
-    (s) => s.x1 - s.x0 >= textHeight * settings.minUnderlineLength && s.evenness >= settings.minEvenness,
+    (s) => s.x1 - s.x0 >= charWidth * settings.minUnderlineChars && s.evenness >= settings.minEvenness,
   );
   return { segments: kept, textHeight };
 }
@@ -99,6 +103,18 @@ export function measureTextSize(words: OcrWord[]): number {
     .map((w) => w.bbox.y1 - w.bbox.y0)
     .sort((a, b) => a - b);
   return heights.length ? heights[Math.floor(heights.length / 2)] : 0;
+}
+
+/**
+ * The typical width of one character, in pixels: box width ÷ number of characters, over confidently-read words.
+ * A natural ruler for lengths along a line ("as long as a short word").
+ */
+export function measureCharWidth(words: OcrWord[], textHeight: number): number {
+  const widths = words
+    .filter((w) => w.confidence >= 0.7 && w.text.length >= 3)
+    .map((w) => (w.bbox.x1 - w.bbox.x0) / w.text.length)
+    .sort((a, b) => a - b);
+  return widths.length >= 5 ? widths[Math.floor(widths.length / 2)] : textHeight * 0.55;
 }
 
 /** A rectangle of the image, plus its width/height for indexing arrays that cover only that rectangle. */

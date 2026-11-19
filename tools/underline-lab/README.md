@@ -85,13 +85,14 @@ ink left after blanking the letters, and the long strokes found. Green = true un
 
 | | Real photos (3 pages, 45 underlined words) | Synthetic (6 pages, 63 underlines) |
 |---|---|---|
-| Underlines found | 44 of 45 words (98%) | 52 of 63 (83%) |
-| Wrong words (would look underlined but aren't) | 1 | — |
-| False strokes | 24 of 58 (mostly short, at line starts near the spine) | 7 |
+| Underlines found | 44 of 45 words (98%) | 48 of 63 (76%) |
+| Wrong words (would look underlined but aren't) | 0 | — |
+| False strokes | 5 of 37 | 0 |
 | Speed | ~0.15 s per page | ~0.2 s per page |
 
-Synthetic misses are almost all pencil lines drawn *touching* the letters, which can't be told apart from the
-bottoms of the letters (see `docs/PLAN.md` §3.8).
+Synthetic misses are mostly pencil lines drawn *touching* the letters, which can't be told apart from the
+bottoms of the letters, and single short words (*et*, *les*) below the 3-character minimum (see `docs/PLAN.md`
+§3.8).
 
 ## Real photos
 
