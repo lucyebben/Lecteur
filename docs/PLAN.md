@@ -1,6 +1,6 @@
 # Lecteur — Architecture & Implementation Plan
 
-> Status: **milestone 4 (pencil stroke detection) done, retuned on real photos.** This doc is the living plan. When we make a decision, it goes in the
+> Status: **milestone 5 (underlined phrases) done.** This doc is the living plan. When we make a decision, it goes in the
 > [Decision log](#9-decision-log) at the bottom so we can always see *why* things are the way they are.
 
 ---
@@ -240,6 +240,30 @@ covers enough of a word to make it look underlined. The synthetic set loses some
 to the length check; a 3.5-character minimum would remove the last strays on the real photos at the cost of
 3-letter words. **Three pages is a small sample**: more real photos would make these numbers trustworthy.
 
+### 3.9 From strokes to phrases (milestone 5)
+`src/pipeline/match/findUnderlinedPhrases.ts`, pure functions:
+1. **Underlined words:** a word is underlined if pencil strokes lie under at least half its width, in the band
+   from 0.15 × text height above its baseline to 0.9 below. (More room above let a stray mark through the bottom
+   of "Les" count; 0.15 removes it without losing anything.) OCR junk "words" are ignored.
+2. **Phrases:** neighbouring underlined words join when the pencil continues across the space between them; two
+   separate strokes stay two phrases. A phrase reaching the end of a line continues onto an underlined first word
+   of the next line ("allées / fleuries").
+3. **Text:** words hyphenated across a line break are rejoined ("sai-" + "gnaient," → "saignaient"), only when
+   the next line starts lowercase (so an OCR'd "estompées-" + "Oui" stays apart). Edge punctuation is trimmed.
+4. **Facing page:** OCR can put fragments of the facing page on the same line as this page's words, past the
+   spine. Each line's *main run* of words (split at gaps over 4 × text height) defines "first/last word of a
+   line", and fragments are skipped for grouping and for the 6 words of context either side.
+
+| Whole chain (detection + matching) | Underlined words found | Wrong words | Phrases |
+|---|---|---|---|
+| Real photos | 44 of 45 (98%) | 0 | 31 |
+| Real photos at app size (2400 × 3200) | 43 of 45 (96%) | 1 | 32 |
+| Synthetic pages | 92 of 120 (77%) | 2 | 51 |
+
+Every phrase on the real photos matches what was underlined, except where OCR garbled the word itself
+("regonflait" read as "on ait."): the phrase is there and highlighted, but its text needs a quick edit.
+Running "Find underlines" again replaces only automatically found phrases (after asking); hand-added ones are kept.
+
 ---
 
 ## 4. Data model
@@ -322,10 +346,12 @@ lecteur/
 │   │   ├── ocr/
 │   │   │   ├── recognizeText.ts   #   runs Tesseract (background thread, self-hosted files)
 │   │   │   └── convertTesseractOutput.ts  # Tesseract's tree → our OcrWord list + baselines (pure)
-│   │   └── underline/
-│   │       ├── detectUnderlines.ts       # the detector: pixels + words → pencil strokes (pure)
-│   │       ├── underlineWorker.ts        # runs it on a background thread
-│   │       └── findUnderlineStrokes.ts   # what the app calls
+│   │   ├── underline/
+│   │   │   ├── detectUnderlines.ts       # the detector: pixels + words → pencil strokes (pure)
+│   │   │   ├── underlineWorker.ts        # runs it on a background thread
+│   │   │   └── findUnderlineStrokes.ts   # what the app calls
+│   │   └── match/
+│   │       └── findUnderlinedPhrases.ts  # strokes + words → underlined phrases (pure)
 │   ├── samples/                   # opt-in sample pages ("Load sample pages" in Reglages)
 │   │   ├── samplePages.ts         #   the three sample pages + addSamplePages()
 │   │   └── drawSamplePage.ts      #   draws a fake page photo as SVG, with matching word boxes
@@ -340,7 +366,7 @@ lecteur/
 └── docs/PLAN.md                   # this file
 ```
 
-Planned additions: `src/pipeline/match/`, `api/translate.ts`, `tests/fixtures/`.
+Planned additions: `api/translate.ts` (milestone 6).
 
 The rule of thumb: **`pipeline/` knows nothing about React, and `views/` knows nothing about pixels.**
 And: **views read through `libraryHooks.ts` and write through `libraryActions.ts`**, never touching the
@@ -435,3 +461,6 @@ computers would wipe your vocabulary. A JSON (+ images) export is cheap insuranc
 | 2026-11-19 | Detector only searches the page's main text column (ignores facing page and margins) | Done |
 | 2026-11-19 | Underline detection algorithm "long-strokes v2" (pages processed by v1 show the old strokes until re-run) | Done |
 | 2026-11-19 | Stroke lengths measured in character widths: rejoin gaps ≤ 2.5 chars, drop strokes < 3 chars | Done |
+| 2026-11-19 | Word underlined if pencil covers ≥ 50% of its width in the band under it; phrases split where the pencil breaks | Done (milestone 5) |
+| 2026-11-19 | Hyphenated words rejoined in phrase text; facing-page fragments skipped for grouping and context | Done (milestone 5) |
+| 2026-11-19 | Re-running "Find underlines" replaces detected phrases only (after confirming); hand-added phrases kept | Done (milestone 5) |

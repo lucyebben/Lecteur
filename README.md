@@ -4,9 +4,8 @@ A local-first web app for learning French vocabulary from physical books: photog
 and Lecteur finds the underlined words (OCR + computer vision, all in your browser), translates them, and saves
 them to a personal library.
 
-**Status:** milestone 4 of 8. You can add photos of pages, read their text with OCR, and find pencil strokes
-on them, all in your browser. Turning those strokes into underlined phrases is milestone 5; until then, tap
-words to collect phrases. See [`docs/PLAN.md`](docs/PLAN.md) for the
+**Status:** milestone 5 of 8. Add photos of underlined pages, read their text with OCR, and find the underlined
+phrases, all in your browser. Translation arrives in milestone 6. See [`docs/PLAN.md`](docs/PLAN.md) for the
 architecture, decisions, and milestone plan.
 
 ## Running it

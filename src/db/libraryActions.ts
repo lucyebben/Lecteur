@@ -5,6 +5,8 @@ import type { Page, Phrase } from '../types/models';
 import { preparePhoto } from '../pipeline/image/preparePhoto';
 import { OCR_ENGINE, recognizeText, type OcrProgress } from '../pipeline/ocr/recognizeText';
 import { findUnderlineStrokes, UNDERLINE_ALGORITHM } from '../pipeline/underline/findUnderlineStrokes';
+import { findUnderlinedPhrases } from '../pipeline/match/findUnderlinedPhrases';
+import { buildPhraseFromWords } from '../utils/phraseHelpers';
 import { createId } from '../utils/createId';
 import { db } from './database';
 
@@ -58,8 +60,11 @@ export async function readPageText(page: Page, onProgress?: (progress: OcrProgre
 }
 
 /**
- * Looks for pencil strokes on a page whose text has been read, and saves them. Returns how many were found.
- * (Which words they underline is milestone 5; for now the strokes are just stored and drawn.)
+ * Finds the underlined phrases on a page whose text has been read:
+ *   1. look for pencil strokes in the photo (background worker)
+ *   2. work out which words they underline, and group those into phrases
+ *   3. save the strokes, and replace the page's automatically found phrases with the new ones
+ * Phrases you added by hand are kept. The page moves on to 'phrases-found'. Returns how many phrases were found.
  */
 export async function findPageUnderlines(page: Page): Promise<number> {
   const ocr = await db.ocrResults.get(page.id);
@@ -67,19 +72,32 @@ export async function findPageUnderlines(page: Page): Promise<number> {
 
   const startedAt = performance.now();
   const { segments, textHeight } = await findUnderlineStrokes(page.image, ocr.words);
-  console.info(`Underlines: ${segments.length} strokes in ${((performance.now() - startedAt) / 1000).toFixed(1)} s`);
+  const found = findUnderlinedPhrases(ocr.words, segments, textHeight);
+  console.info(
+    `Underlines: ${segments.length} strokes, ${found.length} phrases in ${((performance.now() - startedAt) / 1000).toFixed(1)} s`,
+  );
 
-  await db.transaction('rw', db.underlineResults, db.pages, async () => {
+  const now = Date.now();
+  const phrases: Phrase[] = found.map((f, i) => ({
+    ...buildPhraseFromWords(page.id, ocr.words, f.wordIds, 'detected'),
+    text: f.text, // includes repairs like a hyphenated word rejoined
+    createdAt: now + i, // keeps phrases in reading order
+  }));
+
+  await db.transaction('rw', [db.underlineResults, db.pages, db.phrases], async () => {
     if (!(await db.pages.get(page.id))) return; // deleted while we were working
     await db.underlineResults.put({
       pageId: page.id,
       algorithm: UNDERLINE_ALGORITHM,
-      createdAt: Date.now(),
+      createdAt: now,
       textHeight,
       segments,
     });
+    await db.phrases.where('pageId').equals(page.id).filter((p) => p.source === 'detected').delete();
+    await db.phrases.bulkAdd(phrases);
+    await db.pages.update(page.id, { status: 'phrases-found' });
   });
-  return segments.length;
+  return phrases.length;
 }
 
 export async function renamePage(pageId: string, title: string): Promise<void> {

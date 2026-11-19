@@ -74,6 +74,11 @@ export default function ProcessingSteps(props: ProcessingStepsProps) {
               Translate phrases
             </button>
           )}
+          {stepsDone >= 2 && (
+            <button className="small" onClick={onFindUnderlines}>
+              Find underlines again
+            </button>
+          )}
         </div>
       )}
     </div>
