@@ -1,0 +1,143 @@
+{
+ "notes": "Page 36. The facing page (right edge) shows an underlined \"estom...\" fragment: outside this page, ignored.",
+ "underlined": [
+  {
+   "text": "bâtie",
+   "x0": 352,
+   "x1": 434,
+   "baseline": 293
+  },
+  {
+   "text": "en",
+   "x0": 441,
+   "x1": 485,
+   "baseline": 293
+  },
+  {
+   "text": "escargot",
+   "x0": 492,
+   "x1": 634,
+   "baseline": 300
+  },
+  {
+   "text": "torpeur",
+   "x0": 470,
+   "x1": 598,
+   "baseline": 347
+  },
+  {
+   "text": "morne",
+   "x0": 603,
+   "x1": 719,
+   "baseline": 343
+  },
+  {
+   "text": "régnait",
+   "x0": 731,
+   "x1": 858,
+   "baseline": 348
+  },
+  {
+   "text": "crépis",
+   "x0": 355,
+   "x1": 465,
+   "baseline": 388
+  },
+  {
+   "text": "poudreuses",
+   "x0": 959,
+   "x1": 1160,
+   "baseline": 400
+  },
+  {
+   "text": "Ça",
+   "x0": 353,
+   "x1": 397,
+   "baseline": 572
+  },
+  {
+   "text": "cuit",
+   "x0": 413,
+   "x1": 485,
+   "baseline": 572
+  },
+  {
+   "text": "l'enquête",
+   "x0": 788,
+   "x1": 942,
+   "baseline": 763
+  },
+  {
+   "text": "assailli",
+   "x0": 604,
+   "x1": 722,
+   "baseline": 899
+  },
+  {
+   "text": "sommairement",
+   "x0": 980,
+   "x1": 1238,
+   "baseline": 1133
+  },
+  {
+   "text": "rayon",
+   "x0": 760,
+   "x1": 854,
+   "baseline": 1173
+  },
+  {
+   "text": "allées",
+   "x0": 1147,
+   "x1": 1238,
+   "baseline": 1267
+  },
+  {
+   "text": "fleuries",
+   "x0": 258,
+   "x1": 379,
+   "baseline": 1302
+  },
+  {
+   "text": "incapable",
+   "x0": 260,
+   "x1": 415,
+   "baseline": 1391
+  },
+  {
+   "text": "d'aucune",
+   "x0": 437,
+   "x1": 584,
+   "baseline": 1393
+  },
+  {
+   "text": "réaction",
+   "x0": 606,
+   "x1": 763,
+   "baseline": 1395
+  },
+  {
+   "text": "supposait",
+   "x0": 654,
+   "x1": 819,
+   "baseline": 1614
+  },
+  {
+   "text": "un",
+   "x0": 837,
+   "x1": 877,
+   "baseline": 1616
+  },
+  {
+   "text": "petit",
+   "x0": 895,
+   "x1": 970,
+   "baseline": 1617
+  },
+  {
+   "text": "avoir",
+   "x0": 988,
+   "x1": 1081,
+   "baseline": 1618
+  }
+ ]
+}
