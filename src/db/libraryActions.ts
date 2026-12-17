@@ -6,7 +6,9 @@ import { preparePhoto } from '../pipeline/image/preparePhoto';
 import { OCR_ENGINE, recognizeText, type OcrProgress } from '../pipeline/ocr/recognizeText';
 import { findUnderlineStrokes, UNDERLINE_ALGORITHM } from '../pipeline/underline/findUnderlineStrokes';
 import { findUnderlinedPhrases } from '../pipeline/match/findUnderlinedPhrases';
+import { warmUpTranslation } from '../pipeline/translate/requestTranslations';
 import { buildPhraseFromWords } from '../utils/phraseHelpers';
+import { translatePhrases } from './translationActions';
 import { createId } from '../utils/createId';
 import { db } from './database';
 
@@ -56,6 +58,7 @@ function defaultTitle(): string {
  */
 export async function readPageText(page: Page, onProgress?: (progress: OcrProgress) => void): Promise<number> {
   const startedAt = performance.now();
+  warmUpTranslation(); // wake the translation function now, so it's ready by the time phrases are found
   const words = await recognizeText(page.id, await readPhoto(page.id), onProgress);
   console.info(`OCR: ${words.length} words in ${((performance.now() - startedAt) / 1000).toFixed(1)} s`);
 
@@ -75,6 +78,7 @@ export async function readPageText(page: Page, onProgress?: (progress: OcrProgre
  *   1. look for pencil strokes in the photo (background worker)
  *   2. work out which words they underline, and group those into phrases
  *   3. save the strokes, and replace the page's automatically found phrases with the new ones
+ *   4. start translating them in the background (see translatePhrases)
  * Phrases you added by hand are kept. The page moves on to 'phrases-found'. Returns how many phrases were found.
  */
 export async function findPageUnderlines(page: Page): Promise<number> {
@@ -95,7 +99,7 @@ export async function findPageUnderlines(page: Page): Promise<number> {
     createdAt: now + i, // keeps phrases in reading order
   }));
 
-  await db.transaction('rw', [db.underlineResults, db.pages, db.phrases], async () => {
+  const saved = db.transaction('rw', [db.underlineResults, db.pages, db.phrases], async () => {
     if (!(await db.pages.get(page.id))) return; // deleted while we were working
     await db.underlineResults.put({
       pageId: page.id,
@@ -108,6 +112,13 @@ export async function findPageUnderlines(page: Page): Promise<number> {
     await db.phrases.bulkAdd(phrases);
     await db.pages.update(page.id, { status: 'phrases-found' });
   });
+
+  // Translate in the background, starting right now — in parallel with saving, not after it. Nobody waits for
+  // this: each translation simply appears in its phrase card when it arrives. If it fails (offline, no key yet),
+  // the phrases stay untranslated and the "Translate phrases" button can try again later.
+  translatePhrases(phrases, saved).catch((error) => console.warn('Background translation:', error.message));
+
+  await saved;
   return phrases.length;
 }
 

@@ -64,6 +64,19 @@ export interface UnderlineResult {
   segments: StrokeSegment[];
 }
 
+/**
+ * A translation kept on this device, so the same phrase in the same context is never sent to DeepL twice
+ * (and stays readable offline). Keyed by the phrase together with its context, because the same words can
+ * mean different things in different sentences.
+ */
+export interface CachedTranslation {
+  key: string; // phrase + context, see translationKey() in src/db/translationActions.ts
+  text: string;
+  translation: string;
+  provider: string; // e.g. "deepl"
+  createdAt: number;
+}
+
 /** One word found by OCR, with where it sits on the photo. */
 export interface OcrWord {
   id: string;

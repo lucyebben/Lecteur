@@ -1,7 +1,6 @@
 // Shows the three pipeline steps (read text → find underlines → translate), which are done, the buttons
 // for the next step, and a progress bar while a step is running.
 import type { PageStatus } from '../types/models';
-import { comingSoon } from '../utils/comingSoon';
 import styles from './ProcessingSteps.module.css';
 
 // How many steps each status has completed.
@@ -25,12 +24,14 @@ interface ProcessingStepsProps {
   busy: BusyState | null;
   strokesFound: boolean; // has underline detection run on this page?
   canReadAgain: boolean; // re-reading is only safe while the page has no phrases (their words would change)
+  untranslated: number; // phrases on the page without a translation yet
   onReadText: () => void;
   onFindUnderlines: () => void;
+  onTranslate: () => void;
 }
 
 export default function ProcessingSteps(props: ProcessingStepsProps) {
-  const { status, busy, strokesFound, canReadAgain, onReadText, onFindUnderlines } = props;
+  const { status, busy, strokesFound, canReadAgain, untranslated, onReadText, onFindUnderlines, onTranslate } = props;
   const stepsDone = STEPS_DONE[status];
 
   return (
@@ -69,9 +70,9 @@ export default function ProcessingSteps(props: ProcessingStepsProps) {
               Read text again
             </button>
           )}
-          {stepsDone === 2 && (
-            <button className="primary small" onClick={() => comingSoon('Translation', 6)}>
-              Translate phrases
+          {stepsDone >= 2 && untranslated > 0 && (
+            <button className="primary small" onClick={onTranslate}>
+              Translate {untranslated === 1 ? '1 phrase' : `${untranslated} phrases`}
             </button>
           )}
           {stepsDone >= 2 && (

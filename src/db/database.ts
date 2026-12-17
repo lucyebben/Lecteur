@@ -3,7 +3,7 @@
 // IndexedDB stores *objects* (including binary Blobs like photos) in named "tables" — Dexie calls
 // them tables, IndexedDB calls them object stores. Everything lives only in this browser on this device.
 import Dexie, { type EntityTable } from 'dexie';
-import type { OcrResult, Page, PagePhoto, Phrase, UnderlineResult } from '../types/models';
+import type { CachedTranslation, OcrResult, Page, PagePhoto, Phrase, UnderlineResult } from '../types/models';
 
 export const db = new Dexie('lecteur') as Dexie & {
   pages: EntityTable<Page, 'id'>;
@@ -11,6 +11,7 @@ export const db = new Dexie('lecteur') as Dexie & {
   phrases: EntityTable<Phrase, 'id'>;
   underlineResults: EntityTable<UnderlineResult, 'pageId'>;
   pagePhotos: EntityTable<PagePhoto, 'pageId'>;
+  translations: EntityTable<CachedTranslation, 'key'>;
 };
 
 // The schema. Each string lists the table's key first, then the fields we want to *look things up by*
@@ -54,3 +55,8 @@ db.version(3)
         delete page.thumbnail;
       });
   });
+
+// Version 4 (milestone 6): translations already fetched, kept on the device.
+db.version(4).stores({
+  translations: 'key', //                    looked up by phrase + context
+});

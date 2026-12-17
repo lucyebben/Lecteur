@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { usePages } from '../db/libraryHooks';
 import { requestPersistentStorage } from '../db/libraryActions';
+import { requestTranslations } from '../pipeline/translate/requestTranslations';
 import { addSamplePages } from '../samples/samplePages';
 import { comingSoon } from '../utils/comingSoon';
 import styles from './ReglosView.module.css';
@@ -31,7 +32,7 @@ export default function ReglosView() {
           few words of context are sent — never your photos. Translations are saved on this device, so you only
           need a connection the first time.
         </p>
-        <p className="muted">Available in milestone 6.</p>
+        <TranslationTest />
       </section>
 
       <section className={styles.section}>
@@ -74,6 +75,42 @@ export default function ReglosView() {
           {isLoadingSamples ? 'Loading…' : 'Load sample pages'}
         </button>
       </section>
+    </>
+  );
+}
+
+/**
+ * "Test translation": sends one phrase and shows the answer and how long it took — split into DeepL's own time
+ * and everything else (the trip from this device to the server function and back, and waking the function up).
+ */
+function TranslationTest() {
+  const [result, setResult] = useState<string | null>(null);
+  const [isTesting, setIsTesting] = useState(false);
+
+  async function test() {
+    setIsTesting(true);
+    setResult(null);
+    const started = performance.now();
+    try {
+      const { translations, deeplMs } = await requestTranslations(
+        ['pas d’affolement'],
+        'L’opinion publique, c’est sacré : pas d’affolement, surtout pas d’affolement.',
+      );
+      const total = Math.round(performance.now() - started);
+      setResult(`“pas d’affolement” → “${translations[0]}” in ${total} ms (DeepL ${deeplMs} ms, the rest ${total - deeplMs} ms)`);
+    } catch (error) {
+      setResult(error instanceof Error ? error.message : String(error));
+    } finally {
+      setIsTesting(false);
+    }
+  }
+
+  return (
+    <>
+      <button className="small" onClick={test} disabled={isTesting}>
+        {isTesting ? 'Testing…' : 'Test translation'}
+      </button>
+      {result && <p className="muted">{result}</p>}
     </>
   );
 }

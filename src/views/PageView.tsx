@@ -20,6 +20,7 @@ import {
   savePhrase,
   updatePhrase,
 } from '../db/libraryActions';
+import { translatePagePhrases, translatePhrases } from '../db/translationActions';
 import { useOcrWords, usePage, usePagePhoto, usePhrasesForPage, useUnderlineStrokes } from '../db/libraryHooks';
 import type { OcrWord, Page, Phrase, StrokeSegment } from '../types/models';
 import { createId } from '../utils/createId';
@@ -102,11 +103,23 @@ function PageWorkspace({ page, words, savedPhrases, strokes }: PageWorkspaceProp
   }
 
   function handleSave(phraseId: string, changes: Pick<Phrase, 'text' | 'translation'>) {
-    if (draftPhrase?.id === phraseId) {
-      void savePhrase({ ...draftPhrase, ...changes });
-      setDraftPhrase(null);
-    } else {
-      void updatePhrase(phraseId, changes);
+    const phrase = draftPhrase?.id === phraseId ? draftPhrase : savedPhrases.find((p) => p.id === phraseId);
+    if (!phrase) return;
+    const updated = { ...phrase, ...changes };
+    const saved = draftPhrase?.id === phraseId ? savePhrase(updated) : updatePhrase(phraseId, changes);
+    if (draftPhrase?.id === phraseId) setDraftPhrase(null);
+    // English left empty: translate it in the background, as the edit box promises.
+    if (!changes.translation) translatePhrases([updated], saved).catch((e) => console.warn('Translation:', e.message));
+  }
+
+  async function handleTranslate() {
+    setBusy({ label: 'Translating', fraction: null });
+    try {
+      await translatePagePhrases(page.id);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -200,6 +213,8 @@ function PageWorkspace({ page, words, savedPhrases, strokes }: PageWorkspaceProp
             canReadAgain={savedPhrases.length === 0}
             onReadText={handleReadText}
             onFindUnderlines={handleFindUnderlines}
+            untranslated={savedPhrases.filter((p) => p.text.trim() && !p.translation).length}
+            onTranslate={handleTranslate}
           />
           <div className={styles.photoTools}>
             <div className={styles.toggles}>
