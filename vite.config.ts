@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import type { IncomingMessage } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { handleTranslate } from './api/translate.ts'
 
@@ -9,20 +9,25 @@ export default defineConfig(({ mode }) => ({
 }))
 
 /**
- * During `npm run dev`, answers /api/translate with the same code Vercel runs in production (api/translate.ts),
+ * During `npm run dev` and `npm run preview`, answers /api/translate with the same code Vercel runs in production (api/translate.ts),
  * so there's one translation function, not two to keep in sync. `env` holds the settings from .env.local
  * (like DEEPL_API_KEY); they stay here on the dev server and are never sent to the browser.
  */
 function devApi(env: Record<string, string>): Plugin {
+  const answer = async (req: IncomingMessage, res: ServerResponse) => {
+    const response = await handleTranslate(await toRequest(req), env)
+    res.statusCode = response.status
+    response.headers.forEach((value, name) => res.setHeader(name, value))
+    res.end(await response.text())
+  }
   return {
     name: 'lecteur-dev-api',
+    // `npm run dev`, and `npm run preview` (which serves the finished build, as Vercel will)
     configureServer(server) {
-      server.middlewares.use('/api/translate', async (req, res) => {
-        const response = await handleTranslate(await toRequest(req), env)
-        res.statusCode = response.status
-        response.headers.forEach((value, name) => res.setHeader(name, value))
-        res.end(await response.text())
-      })
+      server.middlewares.use('/api/translate', answer)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use('/api/translate', answer)
     },
   }
 }

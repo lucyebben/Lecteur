@@ -4,7 +4,7 @@ A local-first web app for learning French vocabulary from physical books: photog
 and Lecteur finds the underlined words (OCR + computer vision, all in your browser), translates them, and saves
 them to a personal library.
 
-**Status:** milestone 6 of 8. Add photos of underlined pages, read their text with OCR, and find the underlined
+**Status:** milestone 7 of 8 — ready to run online (see "Putting it online" below). Add photos of underlined pages, read their text with OCR, and find the underlined
 phrases, all in your browser; the phrases are then translated into English in the background (needs a DeepL key,
 see below). See [`docs/PLAN.md`](docs/PLAN.md) for the
 architecture, decisions, and milestone plan.
@@ -48,3 +48,33 @@ Translation uses DeepL through a small server function (`api/translate.ts`), so 
 4. Check it in the app: **Reglos → Test translation** shows a sample translation and how long it took.
 
 Without a key everything else still works; phrases just stay "Not translated yet".
+
+## Putting it online (Vercel)
+
+Vercel builds and hosts the app straight from GitHub, and redeploys automatically every time `main` changes.
+
+1. Go to https://vercel.com and sign up with your GitHub account.
+2. **Add New… → Project**, and import the `Lecteur` repository. Vercel recognises it as a Vite app; leave the
+   build settings as they are.
+3. Before deploying, open **Environment Variables** and add two:
+   - `DEEPL_API_KEY`: your DeepL key (the same one as in `.env.local`).
+   - `APP_PASSWORD`: a password you make up. It stops strangers who find the address from using up your DeepL
+     allowance.
+4. Click **Deploy**. After a minute you get an address like `https://lecteur-xyz.vercel.app`.
+5. Open that address on your phone, then **Reglos → Translation password**: type the password from step 3 and Save
+   (once per device). **Test translation** should now work.
+6. On iPhone: in Safari, **Share → Add to Home Screen**. Lecteur then opens full-screen like an app, and Safari won't
+   clear its data after a week of not using it.
+
+Your library lives in each browser's own storage, separately for each address: pages you added at
+`localhost:5173` won't appear on the Vercel address. (Export/import to move them is planned for milestone 8.)
+
+To test the finished build on your computer exactly as Vercel will serve it:
+
+```bash
+npm run build
+```
+
+```bash
+npm run preview
+```

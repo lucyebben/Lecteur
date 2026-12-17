@@ -95,6 +95,7 @@ button:hover,
 
 /* ---- Text inputs ---- */
 input[type='text'],
+input[type='password'],
 input[type='search'],
 textarea {
   width: 100%;

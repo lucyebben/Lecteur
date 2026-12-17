@@ -2,7 +2,11 @@
 import { useEffect, useState } from 'react';
 import { usePages } from '../db/libraryHooks';
 import { requestPersistentStorage } from '../db/libraryActions';
-import { requestTranslations } from '../pipeline/translate/requestTranslations';
+import {
+  getTranslationPassword,
+  requestTranslations,
+  setTranslationPassword,
+} from '../pipeline/translate/requestTranslations';
 import { addSamplePages } from '../samples/samplePages';
 import { comingSoon } from '../utils/comingSoon';
 import styles from './ReglosView.module.css';
@@ -32,6 +36,7 @@ export default function ReglosView() {
           few words of context are sent — never your photos. Translations are saved on this device, so you only
           need a connection the first time.
         </p>
+        <TranslationPassword />
         <TranslationTest />
       </section>
 
@@ -76,6 +81,41 @@ export default function ReglosView() {
         </button>
       </section>
     </>
+  );
+}
+
+/**
+ * The online app's translation function asks for a password, so strangers can't use up the DeepL allowance.
+ * Type it once per device; it's remembered in this browser.
+ */
+function TranslationPassword() {
+  const [password, setPassword] = useState(getTranslationPassword);
+  const [saved, setSaved] = useState(false);
+  return (
+    <form
+      className={styles.password}
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTranslationPassword(password.trim());
+        setSaved(true);
+      }}
+    >
+      <label>
+        Translation password <span className="muted">(only for the online app)</span>
+        <input
+          type="password"
+          value={password}
+          autoComplete="current-password"
+          onChange={(e) => {
+            setPassword(e.target.value);
+            setSaved(false);
+          }}
+        />
+      </label>
+      <button type="submit" className="small">
+        {saved ? 'Saved' : 'Save'}
+      </button>
+    </form>
   );
 }
 
