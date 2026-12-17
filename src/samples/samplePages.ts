@@ -75,7 +75,8 @@ export async function addSamplePages(): Promise<void> {
     const { ageInMs, ...pageFields } = entry.page;
 
     await deletePage(entry.page.id);
-    await db.pages.add({ ...pageFields, createdAt: now - ageInMs, ...photo });
+    await db.pages.add({ ...pageFields, createdAt: now - ageInMs, width: photo.width, height: photo.height });
+    await db.pagePhotos.add({ pageId: entry.page.id, image: photo.image, thumbnail: photo.thumbnail });
 
     // A 'new' page hasn't been through OCR yet, so it has no words or phrases.
     if (entry.page.status === 'new') continue;

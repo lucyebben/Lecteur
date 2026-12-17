@@ -20,7 +20,7 @@ import {
   savePhrase,
   updatePhrase,
 } from '../db/libraryActions';
-import { useOcrWords, usePage, usePhrasesForPage, useUnderlineStrokes } from '../db/libraryHooks';
+import { useOcrWords, usePage, usePagePhoto, usePhrasesForPage, useUnderlineStrokes } from '../db/libraryHooks';
 import type { OcrWord, Page, Phrase, StrokeSegment } from '../types/models';
 import { createId } from '../utils/createId';
 import { buildPhraseFromWords } from '../utils/phraseHelpers';
@@ -57,7 +57,7 @@ interface PageWorkspaceProps {
 
 function PageWorkspace({ page, words, savedPhrases, strokes }: PageWorkspaceProps) {
   const navigate = useNavigate();
-  const imageUrl = useObjectUrl(page.image);
+  const imageUrl = useObjectUrl(usePagePhoto(page.id)?.image);
   const [selectedPhraseId, setSelectedPhraseId] = useState<string | null>(null);
   const [showAllBoxes, setShowAllBoxes] = useState(false);
   const [showStrokes, setShowStrokes] = useState(false);
