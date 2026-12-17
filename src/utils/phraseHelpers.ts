@@ -1,13 +1,11 @@
 import type { OcrWord, Phrase } from '../types/models';
+import { mainTextWords, stripEdgePunctuation } from '../pipeline/match/findUnderlinedPhrases';
 import { createId } from './createId';
+
+export { stripEdgePunctuation };
 
 /** How many words of surrounding text to keep on each side of a phrase. */
 export const CONTEXT_WORD_COUNT = 6;
-
-/** Removes punctuation stuck to the start/end of a word: "embuée," → "embuée", «Bonjour → Bonjour */
-export function stripEdgePunctuation(text: string): string {
-  return text.replace(/^[«"“(\[]+/u, '').replace(/[.,;:!?»"”)\]…]+$/u, '');
-}
 
 /**
  * Builds a Phrase from a set of OCR words: joins their text and grabs the surrounding context.
@@ -24,18 +22,22 @@ export function buildPhraseFromWords(
     .map((id) => allWords.findIndex((w) => w.id === id))
     .filter((i) => i !== -1)
     .sort((a, b) => a - b);
-
-  const first = indexes[0];
-  const last = indexes[indexes.length - 1];
   const textOf = (words: OcrWord[]) => words.map((w) => w.text).join(' ');
+
+  // Context comes from this page's own words only — not fragments of the facing page caught in the photo.
+  const pageWords = mainTextWords(allWords);
+  const context = pageWords.some((w) => w.id === allWords[indexes[0]].id) ? pageWords : allWords;
+  const first = context.findIndex((w) => w.id === allWords[indexes[0]].id);
+  const lastFound = context.findIndex((w) => w.id === allWords[indexes[indexes.length - 1]].id);
+  const last = lastFound === -1 ? first : lastFound;
 
   return {
     id: createId(),
     pageId,
     text: stripEdgePunctuation(textOf(indexes.map((i) => allWords[i]))),
     wordIds: indexes.map((i) => allWords[i].id),
-    contextBefore: textOf(allWords.slice(Math.max(0, first - CONTEXT_WORD_COUNT), first)),
-    contextAfter: textOf(allWords.slice(last + 1, last + 1 + CONTEXT_WORD_COUNT)),
+    contextBefore: textOf(context.slice(Math.max(0, first - CONTEXT_WORD_COUNT), first)),
+    contextAfter: textOf(context.slice(last + 1, last + 1 + CONTEXT_WORD_COUNT)),
     translation: '',
     source,
     createdAt: Date.now(),

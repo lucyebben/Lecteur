@@ -150,11 +150,20 @@ function PageWorkspace({ page, words, savedPhrases, strokes }: PageWorkspaceProp
   }
 
   async function handleFindUnderlines() {
-    setBusy({ label: 'Looking for pencil strokes', fraction: null });
+    const detected = savedPhrases.filter((p) => p.source === 'detected').length;
+    if (detected > 0) {
+      const ok = window.confirm(
+        `Find underlines again? This replaces the ${detected} phrases found automatically, including any edits ` +
+          'to them. Phrases you added by hand are kept.',
+      );
+      if (!ok) return;
+    }
+    setBusy({ label: 'Looking for underlines', fraction: null });
     try {
-      await findPageUnderlines(page);
-      setShowStrokes(true);
-      setShowAllBoxes(false); // the strokes are easier to see without every word outlined
+      const count = await findPageUnderlines(page);
+      setShowAllBoxes(false);
+      setSelectedPhraseId(null);
+      if (count === 0) window.alert('No underlined words were found on this page. You can still tap words to add them.');
     } catch (error) {
       window.alert(`Finding underlines failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
@@ -216,8 +225,8 @@ function PageWorkspace({ page, words, savedPhrases, strokes }: PageWorkspaceProp
           )}
           {showStrokes && strokes.length > 0 && (
             <p className={styles.legend}>
-              {strokes.length} pencil strokes found, drawn in blue. Short ones under single letters are expected
-              noise; working out which words are underlined comes next.
+              {strokes.length} pencil strokes found, drawn in blue. Words count as underlined when a stroke runs under
+              at least half of them.
             </p>
           )}
           <PagePhoto

@@ -38,6 +38,10 @@ node tools/underline-lab/prepare_pages.mjs tools/underline-lab/real-photos
 node tools/underline-lab/score_words.mjs tools/underline-lab/real-photos -v
 ```
 
+```bash
+node tools/underline-lab/score_phrases.mjs tools/underline-lab/real-photos -v
+```
+
 ## Adding more photos
 
 Name them `page3.jpg`, `page4.jpg`, …, write a `pageN.words-truth.json` for each, and rerun the three steps.
