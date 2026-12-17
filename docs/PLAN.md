@@ -1,6 +1,6 @@
 # Lecteur — Architecture & Implementation Plan
 
-> Status: **milestone 5 (underlined phrases) done.** This doc is the living plan. When we make a decision, it goes in the
+> Status: **milestone 6 (translation) prototype done.** This doc is the living plan. When we make a decision, it goes in the
 > [Decision log](#9-decision-log) at the bottom so we can always see *why* things are the way they are.
 
 ---
@@ -264,6 +264,21 @@ Every phrase on the real photos matches what was underlined, except where OCR ga
 ("regonflait" read as "on ait."): the phrase is there and highlighted, but its text needs a quick edit.
 Running "Find underlines" again replaces only automatically found phrases (after asking); hand-added ones are kept.
 
+## 3b. Translation (milestone 6)
+
+- **Path:** app → `/api/translate` (our serverless function, holds the key) → DeepL → back. Only phrases and a few
+  words of context are sent; never photos. The function refuses requests from other websites and caps request size,
+  so a stranger can't drain the DeepL quota through it (a password check is planned for deployment, milestone 8).
+- **Fast by design:** all of a page's phrases go in ONE DeepL request (DeepL takes up to 50 texts per call), with each
+  phrase's sentence fragment as DeepL's `context` (guides the meaning; not translated, not charged). The request
+  starts the moment phrases are found, in parallel with saving them, and the UI never waits: translations drop into
+  the phrase cards as they arrive. A wake-up call when OCR starts means the function is already running (no cold
+  start) by the time phrases are ready.
+- **Cache:** every translation is kept on the device, keyed by phrase + context, so re-running detection or
+  revisiting a page never goes back to DeepL, and translations are readable offline.
+- **Measured against a fake DeepL** (250 ms per request, about DeepL's typical speed): translations appear ~0.25 s
+  after the phrases; re-running from the cache takes ~40 ms. Real DeepL timing is shown by Reglos → Test translation.
+
 ---
 
 ## 4. Data model
@@ -284,19 +299,23 @@ OcrWord     { id, text, confidence: 0–1, bbox:{x0,y0,x1,y1},              // �
 UnderlineResult { pageId, algorithm, createdAt, textHeight,               // ✅ milestone 4
               segments: { x0, y0, x1, y1, thickness, darkness, evenness }[] }   // pencil strokes only
 
-Phrase      { id, pageId, text,                 // "s'était évanouie"
-              wordIds: string[],
-              contextBefore: string, contextAfter: string, sentence: string,
-              source: 'auto'|'manual', underlineScore?: number,
-              translation?: { text, provider, fetchedAt },
-              userTranslation?: string, notes?: string,
-              createdAt, updatedAt }
+PagePhoto   { pageId, image: Blob, thumbnail: Blob }                     // ✅ version 3: written once, never rewritten
+              // (Safari invalidates in-use Blobs when their record is rewritten — see models.ts)
 
-TranslationCache { key, phrase, contextHash, provider, result, fetchedAt }
+Phrase      { id, pageId, text,                 // "s'était évanouie"          ✅ milestone 5
+              wordIds: string[],
+              contextBefore: string, contextAfter: string,
+              source: 'detected'|'manual',
+              translation: string,              // '' = not translated yet       ✅ milestone 6
+              createdAt }
+
+CachedTranslation { key: text + context, text, translation, provider, createdAt }   // ✅ milestone 6
 ```
 
 **Database tables (version 1):** `pages` (indexed by `createdAt`), `ocrResults` (keyed by `pageId`),
 `phrases` (indexed by `pageId`, `createdAt`). **Version 2** adds `underlineResults` (keyed by `pageId`).
+**Version 3** moves photos out of `pages` into `pagePhotos` (keyed by `pageId`). **Version 4** adds the
+`translations` cache (keyed by phrase + context).
 New tables or indexes get added as a new `db.version(n)`;
 Dexie upgrades existing data in place.
 
@@ -366,7 +385,9 @@ lecteur/
 └── docs/PLAN.md                   # this file
 ```
 
-Planned additions: `api/translate.ts` (milestone 6).
+Milestone 6 added `api/translate.ts` (the DeepL function), `src/pipeline/translate/` (the app's side of it) and
+`src/db/translationActions.ts` (cache, background translation). During `npm run dev`, a small plugin in
+`vite.config.ts` serves `/api/translate` from the same file Vercel will run.
 
 The rule of thumb: **`pipeline/` knows nothing about React, and `views/` knows nothing about pixels.**
 And: **views read through `libraryHooks.ts` and write through `libraryActions.ts`**, never touching the
@@ -464,3 +485,7 @@ computers would wipe your vocabulary. A JSON (+ images) export is cheap insuranc
 | 2026-11-19 | Word underlined if pencil covers ≥ 50% of its width in the band under it; phrases split where the pencil breaks | Done (milestone 5) |
 | 2026-11-19 | Hyphenated words rejoined in phrase text; facing-page fragments skipped for grouping and context | Done (milestone 5) |
 | 2026-11-19 | Re-running "Find underlines" replaces detected phrases only (after confirming); hand-added phrases kept | Done (milestone 5) |
+| 2026-12-17 | Photos stored in their own table, written once (fixes the Safari "?" image / reload bug) | Done |
+| 2026-12-17 | Translation: one DeepL request per page with per-phrase context, started in parallel with saving | Done (milestone 6 prototype) |
+| 2026-12-17 | Translations cached on the device by phrase + context; a translation never overwrites an edit | Done (milestone 6 prototype) |
+| 2026-12-17 | Dev server serves /api/translate from the same file as Vercel (no `vercel dev` needed) | Done (milestone 6 prototype) |

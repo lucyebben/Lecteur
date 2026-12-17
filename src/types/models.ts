@@ -17,11 +17,23 @@ export interface Page {
   id: string;
   title: string;
   createdAt: number; // milliseconds since 1970 (what Date.now() returns)
-  image: Blob; // the photo, already rotated upright and resized (see src/pipeline/image/preparePhoto.ts)
-  thumbnail: Blob; // small version for the library grid
-  width: number; // size of `image` in pixels — OCR boxes and the overlay use this coordinate system
+  width: number; // size of the photo in pixels — OCR boxes and the overlay use this coordinate system
   height: number;
   status: PageStatus;
+}
+
+/**
+ * A page's photo, stored separately from the Page record and never rewritten after it's saved.
+ *
+ * Why separate: Safari has a quirk where rewriting a database record that holds a Blob (a photo) makes every
+ * copy of that Blob already in use go dead — a broken "?" image and failed processing until a page refresh.
+ * A page's status and title change often; its photo never does. Keeping them apart means the photo record
+ * is written exactly once.
+ */
+export interface PagePhoto {
+  pageId: string;
+  image: Blob; // the photo, already rotated upright and resized (see src/pipeline/image/preparePhoto.ts)
+  thumbnail: Blob; // small version for the library grid
 }
 
 /** Everything OCR found on one page. Stored separately from the page so the list view stays fast. */
@@ -50,6 +62,19 @@ export interface UnderlineResult {
   createdAt: number;
   textHeight: number; // the text size the detector measured, in pixels (useful for debugging)
   segments: StrokeSegment[];
+}
+
+/**
+ * A translation kept on this device, so the same phrase in the same context is never sent to DeepL twice
+ * (and stays readable offline). Keyed by the phrase together with its context, because the same words can
+ * mean different things in different sentences.
+ */
+export interface CachedTranslation {
+  key: string; // phrase + context, see translationKey() in src/db/translationActions.ts
+  text: string;
+  translation: string;
+  provider: string; // e.g. "deepl"
+  createdAt: number;
 }
 
 /** One word found by OCR, with where it sits on the photo. */

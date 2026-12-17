@@ -18,6 +18,14 @@ export function usePage(pageId: string) {
   return useLiveQuery(async () => (await db.pages.get(pageId)) ?? null, [pageId]);
 }
 
+/**
+ * One page's photo and thumbnail (`null` = finished loading, but none found). This query only reads the
+ * photos table, which is never rewritten, so the Blobs it returns stay valid while you're on the page.
+ */
+export function usePagePhoto(pageId: string) {
+  return useLiveQuery(async () => (await db.pagePhotos.get(pageId)) ?? null, [pageId]);
+}
+
 /** OCR words for one page (an empty list if OCR hasn't run yet). */
 export function useOcrWords(pageId: string) {
   return useLiveQuery(async () => (await db.ocrResults.get(pageId))?.words ?? [], [pageId]);

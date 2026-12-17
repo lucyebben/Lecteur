@@ -4,8 +4,9 @@ A local-first web app for learning French vocabulary from physical books: photog
 and Lecteur finds the underlined words (OCR + computer vision, all in your browser), translates them, and saves
 them to a personal library.
 
-**Status:** milestone 5 of 8. Add photos of underlined pages, read their text with OCR, and find the underlined
-phrases, all in your browser. Translation arrives in milestone 6. See [`docs/PLAN.md`](docs/PLAN.md) for the
+**Status:** milestone 6 of 8. Add photos of underlined pages, read their text with OCR, and find the underlined
+phrases, all in your browser; the phrases are then translated into English in the background (needs a DeepL key,
+see below). See [`docs/PLAN.md`](docs/PLAN.md) for the
 architecture, decisions, and milestone plan.
 
 ## Running it
@@ -34,3 +35,16 @@ npm run dev:phone
 ```
 
 Vite prints a "Network" address such as `http://192.168.1.20:5173`. Open that address on your phone.
+
+### Setting up translation (DeepL)
+
+Translation uses DeepL through a small server function (`api/translate.ts`), so your key never reaches the browser.
+
+1. Get a free DeepL API key at https://www.deepl.com/pro-api (the free plan covers 500,000 characters a month;
+   free keys end in `:fx`).
+2. In the project folder, copy `.env.example` to a new file named `.env.local`, and put your key after
+   `DEEPL_API_KEY=`. Git ignores `.env.local`, so the key is never committed.
+3. Restart `npm run dev` (it reads `.env.local` when it starts).
+4. Check it in the app: **Reglos → Test translation** shows a sample translation and how long it took.
+
+Without a key everything else still works; phrases just stay "Not translated yet".

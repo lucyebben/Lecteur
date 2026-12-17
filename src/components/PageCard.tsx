@@ -1,5 +1,6 @@
 // One page in the library grid: thumbnail, title, date, and phrase count. Tapping it opens the page.
 import { Link } from 'react-router';
+import { usePagePhoto } from '../db/libraryHooks';
 import type { Page } from '../types/models';
 import { useObjectUrl } from '../utils/useObjectUrl';
 import StatusBadge from './StatusBadge';
@@ -11,7 +12,7 @@ interface PageCardProps {
 }
 
 export default function PageCard({ page, phraseCount }: PageCardProps) {
-  const thumbnailUrl = useObjectUrl(page.thumbnail);
+  const thumbnailUrl = useObjectUrl(usePagePhoto(page.id)?.thumbnail);
 
   return (
     <Link to={`/pages/${page.id}`} className={styles.card}>
