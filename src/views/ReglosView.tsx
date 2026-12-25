@@ -228,12 +228,10 @@ function TranslationTest() {
     setResult(null);
     const started = performance.now();
     try {
-      const { translations, deeplMs } = await requestTranslations(
-        ['pas d’affolement'],
-        'L’opinion publique, c’est sacré : pas d’affolement, surtout pas d’affolement.',
-      );
+      // Getting an answer at all means the password (if one is needed) was right — so: "c'est parti!"
+      const { translations, deeplMs } = await requestTranslations(['c’est parti !'], 'Tout est prêt : c’est parti !');
       const total = Math.round(performance.now() - started);
-      setResult(`“pas d’affolement” → “${translations[0]}” in ${total} ms (DeepL ${deeplMs} ms, the rest ${total - deeplMs} ms)`);
+      setResult(`Correct! “c’est parti !” → “${translations[0]}” in ${total} ms (DeepL ${deeplMs} ms, the rest ${total - deeplMs} ms)`);
     } catch (error) {
       setResult(error instanceof Error ? error.message : String(error));
     } finally {
