@@ -42,6 +42,11 @@ function getWorker(): Promise<TesseractWorker> {
       const { createWorker, OEM } = await import('tesseract.js');
       return createWorker('fra', OEM.LSTM_ONLY, {
         workerPath: filesUrl('worker.min.js'),
+        // Start the background thread straight from that file, not from a temporary in-memory copy (Tesseract's
+        // default). A thread started from a real address is guaranteed to fetch its engine and French data
+        // through the service worker, which is what lets those files be saved for offline use — Safari doesn't
+        // reliably do that for in-memory copies.
+        workerBlobURL: false,
         corePath: filesUrl('core'),
         langPath: filesUrl('lang'),
         logger: (message: { status: string; progress: number }) => {
@@ -74,4 +79,45 @@ export async function recognizeText(
   } finally {
     reportProgress = null;
   }
+}
+
+/**
+ * Gets OCR ready to work offline: starts the OCR engine once in the background, which makes the browser download
+ * its files (the engine build that suits this device, and the French data) through the service worker, which
+ * keeps them. After that, "Read text" works with no connection — even if you've never used it before.
+ *
+ * Runs at most once per device (remembered in local storage); call it when the app opens. It waits until the
+ * app has been idle for a moment, so it never slows down opening the app.
+ */
+export function prepareOcrForOffline(): void {
+  if (!navigator.onLine || !('serviceWorker' in navigator)) return;
+  try {
+    if (localStorage.getItem(OCR_READY_KEY) === OCR_ENGINE) return;
+  } catch {
+    return; // storage unavailable: skip rather than re-download on every visit
+  }
+  setTimeout(async () => {
+    await navigator.serviceWorker.ready; // only worth doing once the service worker can keep the files
+    try {
+      await getWorker();
+      localStorage.setItem(OCR_READY_KEY, OCR_ENGINE);
+      console.info('OCR files saved for offline use');
+    } catch (error) {
+      console.warn('Preparing OCR for offline use failed; will try again next time:', error);
+    }
+  }, 4000);
+}
+
+const OCR_READY_KEY = 'lecteur.ocrReadyForOffline';
+
+/** Are this device's OCR files saved for offline use? (For the status shown in Reglos.) */
+export async function isOcrReadyForOffline(): Promise<boolean> {
+  if (!('caches' in window)) return false;
+  const lang = await caches.match(filesUrl('lang/fra.traineddata.gz'));
+  const cores = await Promise.all(
+    ['tesseract-core-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js', 'tesseract-core-relaxedsimd-lstm.wasm.js'].map(
+      (file) => caches.match(filesUrl(`core/${file}`)),
+    ),
+  );
+  return Boolean(lang && cores.some(Boolean));
 }

@@ -8,7 +8,6 @@ Meaning "reader" in English, _Lecteur_ is a new tool for learning French vocabul
 
 OCR and underline detection run in the browser, and then the target phrases are sent to DeepL for translation. Your library is stored on your device. obviously 100% vibecoded
 
-
 next steps:
 - make it charming and not ugly asf
 - allow multi-page uploads
