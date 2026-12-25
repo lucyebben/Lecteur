@@ -1,6 +1,6 @@
 # Lecteur — Architecture & Implementation Plan
 
-> Status: **milestone 6 (translation) prototype done.** This doc is the living plan. When we make a decision, it goes in the
+> Status: **milestone 7 (online on Vercel) ready to deploy.** This doc is the living plan. When we make a decision, it goes in the
 > [Decision log](#9-decision-log) at the bottom so we can always see *why* things are the way they are.
 
 ---
@@ -279,6 +279,21 @@ Running "Find underlines" again replaces only automatically found phrases (after
 - **Measured against a fake DeepL** (250 ms per request, about DeepL's typical speed): translations appear ~0.25 s
   after the phrases; re-running from the cache takes ~40 ms. Real DeepL timing is shown by Reglos → Test translation.
 
+## 3c. Online (milestone 7)
+- **Vercel** builds the app from GitHub (`npm run build`) on every push to `main` and serves `dist/`; it runs
+  `api/translate.ts` as a serverless function. `vercel.json` answers any address that isn't a file or `/api/…` with
+  the app (so `/pages/…` links and refreshes work), and sets caching for the built files and Tesseract's files.
+- **Translation password:** once online, anyone who finds the address could call the function. With `APP_PASSWORD`
+  set on Vercel, requests must carry it (header `X-Lecteur-Password`, typed once per device in Reglos and kept in that
+  browser). Compared in constant time. Unset locally, so `npm run dev` needs no password.
+- **Home screen:** a web app manifest + icons + Apple tags, so "Add to Home Screen" gives a full-screen app with its
+  own icon. On iPhone that also protects the app's data from Safari's 7-day cleanup. Offline use needs the service
+  worker in milestone 8.
+- **Data stays per device and per address:** a library built at `localhost:5173` is not visible at the Vercel
+  address (each website has its own storage). Export/import (milestone 8) will move libraries between them.
+- Tested with `npm run preview` (the finished build, as Vercel serves it): password refused/accepted, deep links,
+  manifest and icons, and the full photo → OCR → underlines → translation flow.
+
 ---
 
 ## 4. Data model
@@ -408,8 +423,8 @@ Changes from your original list are marked **(changed)**.
 | 4 | **(changed)** Underline detection producing line segments (geometry only) + debug overlay | seeing the detected lines drawn on the photo |
 | 5 | **(changed)** Matching: words ↔ lines → phrases + ~6-word context, stored as JSON; manual tap-to-toggle | underlined phrases highlighted and listed |
 | 6 | Translation proxy + provider + cache | phrases getting English translations, reloading offline and still seeing them |
-| 7 | End-to-end integration, editing/review polish, **export/import backup** | the full workflow on a fresh page |
-| 8 | PWA + offline + Vercel deploy | installing the app, turning on airplane mode, running OCR |
+| 7 | **(changed, done)** Online on Vercel: deploy config, translation password, home-screen name + icon | opening the app on your phone without `npm run dev` |
+| 8 | **(changed)** Offline (service worker caching the app + Tesseract), **export/import backup**, polish | turning on airplane mode and running OCR; moving a library between devices |
 
 **Why the 4/5 change:** in your original list, milestone 4 stores phrases and surrounding words — but
 underline detection alone only sees pen strokes; it can't know *words* until it's combined with OCR. So
@@ -489,3 +504,5 @@ computers would wipe your vocabulary. A JSON (+ images) export is cheap insuranc
 | 2026-12-17 | Translation: one DeepL request per page with per-phrase context, started in parallel with saving | Done (milestone 6 prototype) |
 | 2026-12-17 | Translations cached on the device by phrase + context; a translation never overwrites an edit | Done (milestone 6 prototype) |
 | 2026-12-17 | Dev server serves /api/translate from the same file as Vercel (no `vercel dev` needed) | Done (milestone 6 prototype) |
+| 2026-12-17 | Deploy before offline/export: milestone 7 = online on Vercel, milestone 8 = offline + export/import | Done (milestone 7) |
+| 2026-12-17 | Translation function protected by an `APP_PASSWORD` (typed once per device in Reglos) | Done (milestone 7) |

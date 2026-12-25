@@ -1,7 +1,7 @@
 // The app's side of translation: talks to our server function (api/translate.ts), which holds the DeepL key.
 import type { TranslateResponse } from './translateApi';
 
-export type TranslationProblem = 'no-key' | 'offline' | 'failed';
+export type TranslationProblem = 'no-key' | 'password' | 'offline' | 'failed';
 
 export class TranslationError extends Error {
   readonly problem: TranslationProblem;
@@ -12,6 +12,28 @@ export class TranslationError extends Error {
 }
 
 const ENDPOINT = '/api/translate';
+const PASSWORD_KEY = 'lecteur.translationPassword';
+
+/**
+ * The translation password for this device (typed in Reglos). Kept in this browser's local storage: it's a
+ * per-device convenience, and the app works without it (the dev server doesn't ask for one).
+ */
+export function getTranslationPassword(): string {
+  try {
+    return localStorage.getItem(PASSWORD_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function setTranslationPassword(password: string): void {
+  try {
+    if (password) localStorage.setItem(PASSWORD_KEY, password);
+    else localStorage.removeItem(PASSWORD_KEY);
+  } catch {
+    // storage unavailable (e.g. private browsing): the password just won't be remembered
+  }
+}
 const TIMEOUT_MS = 15_000;
 let lastWarmUp = 0;
 
@@ -37,7 +59,7 @@ export async function requestTranslations(phrases: string[], context: string): P
   try {
     response = await fetch(ENDPOINT, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Lecteur-Password': getTranslationPassword() },
       body: JSON.stringify({ phrases, context }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -47,8 +69,11 @@ export async function requestTranslations(phrases: string[], context: string): P
 
   const data = (await response.json().catch(() => ({}))) as Partial<TranslateResponse> & { error?: string };
   if (response.ok && data.translations) return data as TranslateResponse;
+  if (data.error === 'password') {
+    throw new TranslationError('password', 'Translation needs a password: enter it in Reglos → Translation.');
+  }
   if (data.error === 'no-key') {
-    throw new TranslationError('no-key', 'Translation isn’t set up yet: add your DeepL key to .env.local (see README).');
+    throw new TranslationError('no-key', 'Translation isn’t set up yet: the DeepL key is missing (see README).');
   }
   throw new TranslationError('failed', data.error ?? `Translation failed (error ${response.status}).`);
 }

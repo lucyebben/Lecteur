@@ -11,9 +11,13 @@
 //
 // Settings (environment variables — never in the code):
 //   DEEPL_API_KEY   your DeepL key. Locally, put it in .env.local; on Vercel, in the project's settings.
+//   APP_PASSWORD    optional but strongly recommended once the app is online: requests must carry this password
+//                   (the app sends what you typed in Reglos). Without it, anyone who finds the address could use
+//                   up your DeepL allowance. Leave it unset for local development.
 //   DEEPL_API_URL   optional, for testing against a fake DeepL. Normally chosen from the key: free-plan keys
 //                   end in ":fx" and use api-free.deepl.com; paid keys use api.deepl.com.
 
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { TranslateRequest, TranslateResponse } from '../src/pipeline/translate/translateApi.ts';
 
 // Limits, so a stranger who finds this address can't push large amounts of text through your DeepL quota.
@@ -37,10 +41,15 @@ export async function handleTranslate(request: Request, env: Env): Promise<Respo
   if (request.method !== 'POST') return json({ error: 'Use POST.' }, 405);
 
   // Only answer the app itself. Browsers always say which site a request comes from, and other sites can't
-  // fake that. (A determined person could still call this from outside a browser — the limits above cap what
-  // they could do. A password check is planned for when the app goes online, in milestone 8.)
+  // fake that.
   const origin = request.headers.get('origin');
   if (origin && new URL(origin).host !== request.headers.get('host')) return json({ error: 'Not allowed.' }, 403);
+
+  // And only someone who knows the password (if one is set). This is what stops a person calling the function
+  // from outside a browser, where the check above doesn't apply.
+  if (env.APP_PASSWORD && !sameText(request.headers.get('x-lecteur-password') ?? '', env.APP_PASSWORD)) {
+    return json({ error: 'password' }, 401);
+  }
 
   const key = env.DEEPL_API_KEY;
   if (!key) return json({ error: 'no-key' }, 503);
@@ -91,6 +100,15 @@ export async function handleTranslate(request: Request, env: Env): Promise<Respo
   if (translations.length !== phrases.length) return json({ error: 'DeepL returned the wrong number of translations.' }, 502);
 
   return json({ translations, deeplMs } satisfies TranslateResponse, 200);
+}
+
+/**
+ * Compares the password without leaking, through timing, how many characters were right. Both sides are hashed
+ * first so they're the same length, which timingSafeEqual requires.
+ */
+function sameText(a: string, b: string): boolean {
+  const hash = (text: string) => createHash('sha256').update(text).digest();
+  return timingSafeEqual(hash(a), hash(b));
 }
 
 function json(data: unknown, status: number): Response {
