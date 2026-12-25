@@ -1,6 +1,6 @@
 # Lecteur
 
-1. Visit: https://lectrice.vercel.app.
+1. Visit: https://lectrice.vercel.app. <a href="https://lectrice.vercel.app" target="_blank" rel="noopener noreferrer">link</a>
 2. Open _Reglages_ (settings) and save password "allumez!" to unlock translation
 3. profit
 
