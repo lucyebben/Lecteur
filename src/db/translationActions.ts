@@ -86,3 +86,14 @@ export async function translatePhrases(phrases: Phrase[], whenSaved?: Promise<un
 export async function translatePagePhrases(pageId: string): Promise<TranslationOutcome> {
   return translatePhrases(await db.phrases.where('pageId').equals(pageId).toArray());
 }
+
+/**
+ * Translates every phrase in the library that doesn't have a translation yet — e.g. ones found while offline.
+ * Called when the app opens and whenever the device comes back online. Does nothing (and no network request)
+ * when everything is already translated.
+ */
+export async function translateAllPending(): Promise<TranslationOutcome> {
+  if (!navigator.onLine) return { translated: 0, fromCache: 0, ms: 0 };
+  const pending = await db.phrases.filter((p) => !p.translation && p.text.trim() !== '').toArray();
+  return translatePhrases(pending);
+}

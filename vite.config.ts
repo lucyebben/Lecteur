@@ -1,12 +1,47 @@
 import react from '@vitejs/plugin-react'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import { handleTranslate } from './api/translate.ts'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), devApi(loadEnv(mode, process.cwd(), ''))],
+  plugins: [react(), devApi(loadEnv(mode, process.cwd(), '')), offlineSupport()],
 }))
+
+/**
+ * Makes the app work offline, with a service worker: a small script the browser runs between the app and the
+ * network, which keeps copies of the app's files on the device and serves them when there's no connection.
+ * vite-plugin-pwa writes it for us at build time (`npm run build`); it's off during `npm run dev`.
+ *
+ *  - The app itself (HTML, scripts, styles, icons) is saved to the device as soon as the app is first opened,
+ *    and refreshed automatically when a new version is deployed.
+ *  - Tesseract's files (public/tesseract/) are saved the first time they're loaded ("cache first" from then on).
+ *    There are three builds of the OCR engine and each device only ever uses one, so saving them on use costs
+ *    ~4.6 MB instead of ~12 MB. The app loads the engine once in the background soon after opening (see
+ *    prepareOcrForOffline), so OCR works offline even before you've first used it.
+ *  - /api/translate always goes to the network: translations need DeepL, and are cached in the app's database.
+ */
+function offlineSupport() {
+  return VitePWA({
+    registerType: 'autoUpdate', // a new deploy replaces the old version by itself
+    injectRegister: 'auto',
+    manifest: false, // we ship our own: public/manifest.webmanifest
+    workbox: {
+      globPatterns: ['**/*.{js,css,html,png,webmanifest}'],
+      globIgnores: ['tesseract/**'],
+      navigateFallback: '/index.html', // app addresses like /pages/… open the app, offline too
+      navigateFallbackDenylist: [/^\/api\//],
+      runtimeCaching: [
+        {
+          urlPattern: ({ url }) => url.pathname.startsWith('/tesseract/'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'lecteur-ocr-files' },
+        },
+      ],
+    },
+  })
+}
 
 /**
  * During `npm run dev` and `npm run preview`, answers /api/translate with the same code Vercel runs in production (api/translate.ts),

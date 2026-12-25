@@ -4,9 +4,8 @@ A local-first web app for learning French vocabulary from physical books: photog
 and Lecteur finds the underlined words (OCR + computer vision, all in your browser), translates them, and saves
 them to a personal library.
 
-**Status:** milestone 7 of 8 — ready to run online (see "Putting it online" below). Add photos of underlined pages, read their text with OCR, and find the underlined
-phrases, all in your browser; the phrases are then translated into English in the background (needs a DeepL key,
-see below). See [`docs/PLAN.md`](docs/PLAN.md) for the
+**Status:** all 8 milestones done. Online at https://lectrice.vercel.app (add it to your home screen). It works
+offline too, except translation, which catches up when you're back online. See [`docs/PLAN.md`](docs/PLAN.md) for the
 architecture, decisions, and milestone plan.
 
 ## Running it
@@ -67,7 +66,8 @@ Vercel builds and hosts the app straight from GitHub, and redeploys automaticall
    clear its data after a week of not using it.
 
 Your library lives in each browser's own storage, separately for each address: pages you added at
-`localhost:5173` won't appear on the Vercel address. (Export/import to move them is planned for milestone 8.)
+`localhost:5173` won't appear on the Vercel address. To move them: **Reglos → Export library** on one, then
+**Reglos → Import library** on the other.
 
 To test the finished build on your computer exactly as Vercel will serve it:
 
@@ -78,3 +78,13 @@ npm run build
 ```bash
 npm run preview
 ```
+
+## Offline and backups
+
+- **Offline:** after the online app has been opened once (and stayed open for a few seconds), it works without a
+  connection: opening, adding pages, reading text, finding underlines. Reglos → Offline shows whether this device is
+  ready. Phrases found offline are translated automatically when the device is back online. (Offline support exists
+  only in the built app — online, or `npm run preview` — not in `npm run dev`.)
+- **Backups:** Reglos → Export library saves everything (photos, text, phrases, translations) as one file; on an
+  iPhone it opens the share sheet, so choose "Save to Files". Import library adds the pages from a backup; pages
+  already on the device are left as they are.
