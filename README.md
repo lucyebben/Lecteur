@@ -1,80 +1,9 @@
 # Lecteur
 
-A local-first web app for learning French vocabulary from physical books: photograph a page you've underlined,
-and Lecteur finds the underlined words (OCR + computer vision, all in your browser), translates them, and saves
-them to a personal library.
+1. Visit: https://lectrice.vercel.app.
+2. Open _Reglages_ (settings) and save password "allumez!"
+3. profit
 
-**Status:** milestone 7 of 8 — ready to run online (see "Putting it online" below). Add photos of underlined pages, read their text with OCR, and find the underlined
-phrases, all in your browser; the phrases are then translated into English in the background (needs a DeepL key,
-see below). See [`docs/PLAN.md`](docs/PLAN.md) for the
-architecture, decisions, and milestone plan.
+Meaning "reader" in English, _Lecteur_ is a new tool for learning French vocabulary from physical books. Reading a book in a foreign language is among the best ways to develop the rich vocabulary of a native speaker, but manually translating every unknown word and phrase can be tedious, distracting, and discouraging. Instead of querying each of your annotations by hand (or using Google Lens, which spoils the entire page), stay immersed in your reading using Lecteur. Underline unknown words as you read and upload a photo of the whole page when you're done. Then Lecteur compiles a list of in-context translations for every annotation and saves them to a personal library, for your study. 
 
-## Running it
-
-You need [Node.js](https://nodejs.org) 22 or newer.
-
-```bash
-npm install
-```
-
-(Run `npm install` again whenever a pull adds new packages. `npm run dev` also copies Tesseract's engine and
-French language data into `public/tesseract/` each time it starts.)
-
-```bash
-npm run dev
-```
-
-Then open http://localhost:5173.
-
-### Trying it on your phone
-
-Your phone and computer must be on the same Wi-Fi network.
-
-```bash
-npm run dev:phone
-```
-
-Vite prints a "Network" address such as `http://192.168.1.20:5173`. Open that address on your phone.
-
-### Setting up translation (DeepL)
-
-Translation uses DeepL through a small server function (`api/translate.ts`), so your key never reaches the browser.
-
-1. Get a free DeepL API key at https://www.deepl.com/pro-api (the free plan covers 500,000 characters a month;
-   free keys end in `:fx`).
-2. In the project folder, copy `.env.example` to a new file named `.env.local`, and put your key after
-   `DEEPL_API_KEY=`. Git ignores `.env.local`, so the key is never committed.
-3. Restart `npm run dev` (it reads `.env.local` when it starts).
-4. Check it in the app: **Reglos → Test translation** shows a sample translation and how long it took.
-
-Without a key everything else still works; phrases just stay "Not translated yet".
-
-## Putting it online (Vercel)
-
-Vercel builds and hosts the app straight from GitHub, and redeploys automatically every time `main` changes.
-
-1. Go to https://vercel.com and sign up with your GitHub account.
-2. **Add New… → Project**, and import the `Lecteur` repository. Vercel recognises it as a Vite app; leave the
-   build settings as they are.
-3. Before deploying, open **Environment Variables** and add two:
-   - `DEEPL_API_KEY`: your DeepL key (the same one as in `.env.local`).
-   - `APP_PASSWORD`: a password you make up. It stops strangers who find the address from using up your DeepL
-     allowance.
-4. Click **Deploy**. After a minute you get an address like `https://lecteur-xyz.vercel.app`.
-5. Open that address on your phone, then **Reglos → Translation password**: type the password from step 3 and Save
-   (once per device). **Test translation** should now work.
-6. On iPhone: in Safari, **Share → Add to Home Screen**. Lecteur then opens full-screen like an app, and Safari won't
-   clear its data after a week of not using it.
-
-Your library lives in each browser's own storage, separately for each address: pages you added at
-`localhost:5173` won't appear on the Vercel address. (Export/import to move them is planned for milestone 8.)
-
-To test the finished build on your computer exactly as Vercel will serve it:
-
-```bash
-npm run build
-```
-
-```bash
-npm run preview
-```
+OCR and underline detection run in the browser, and then the target phrases are sent to DeepL for translation. Your library is stored on your device. obviously 100% vibecoded
