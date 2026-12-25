@@ -1,7 +1,7 @@
 # Lecteur
 
 1. Visit: https://lectrice.vercel.app.
-2. Open _Reglages_ (settings) and save password "allumez!"
+2. Open _Reglages_ (settings) and save password "allumez!" to unlock translation
 3. profit
 
 Meaning "reader" in English, _Lecteur_ is a new tool for learning French vocabulary from physical books. Reading a book in a foreign language is among the best ways to develop the rich vocabulary of a native speaker, but manually translating every unknown word and phrase can be tedious, distracting, and discouraging. Instead of querying each of your annotations by hand (or using Google Lens, which spoils the entire page), stay immersed in your reading using Lecteur. Underline unknown words as you read and upload a photo of the whole page when you're done. Then Lecteur compiles a list of in-context translations for every annotation and saves them to a personal library, for your study. 
