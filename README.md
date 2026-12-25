@@ -1,12 +1,21 @@
 # Lecteur
 
-A local-first web app for learning French vocabulary from physical books: photograph a page you've underlined,
-and Lecteur finds the underlined words (OCR + computer vision, all in your browser), translates them, and saves
-them to a personal library.
+Visit: https://lectrice.vercel.app
 
-**Status:** all 8 milestones done. Online at https://lectrice.vercel.app (add it to your home screen). It works
-offline too, except translation, which catches up when you're back online. See [`docs/PLAN.md`](docs/PLAN.md) for the
-architecture, decisions, and milestone plan.
+Meaning "reader" in English, _Lecteur_ is a new tool for learning French vocabulary from physical books. Reading a
+book in a foreign language is among the best ways to develop the rich vocabulary of a native speaker, but manually
+translating every unknown word and phrase can be tedious, distracting, and discouraging. Instead of looking up each of
+your annotations by hand (or using Google Lens, which spoils the entire page), stay immersed in your reading with
+Lecteur. Underline unknown words in pencil as you read, and upload a photo of the whole page when you're done.
+Lecteur then compiles a list of in-context translations for every annotation and saves them to a personal library,
+for your study.
+
+Reading the page and finding your underlines happen entirely in your browser; your photos never leave your device.
+Only the underlined phrases, with a few words of surrounding context, are sent out to be translated (by DeepL). Your
+library is stored only on your device, in your browser's built-in database (IndexedDB), and the app keeps working
+offline, apart from translation, which catches up when you're back online.
+
+See [`docs/PLAN.md`](docs/PLAN.md) for the architecture, decisions, and how it was built.
 
 ## Running it
 
